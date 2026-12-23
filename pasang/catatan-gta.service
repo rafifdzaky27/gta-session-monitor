@@ -1,0 +1,13 @@
+[Unit]
+Description=Catatan GTA: pantau dan catat sesi otomatis
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/catatan-gta-pencatat pantau
+Restart=on-failure
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=graphical-session.target
