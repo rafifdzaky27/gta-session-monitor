@@ -140,18 +140,19 @@ Sudah diuji di GTA sungguhan (23 Desember, borderless, sesi sedang berjalan):
 - Beban: pencatat 0,35% dan strip 0,26% dari satu core, RAM 9 MB dan 59 MB.
 - Lama main tetap benar walau pencatat baru dijalankan di tengah sesi.
 - Tampilan bisa di-update di tengah sesi tanpa memotong pencatatan.
+- Hasil siap 5 detik setelah GTA ditutup.
+- Median fps cocok dengan hitungan ulang dari log (28,6). 5% terendah 23,8, hitungan ulang 24,0.
 
 Sudah diuji, tapi baru dengan game tiruan atau layar virtual:
 
-- Hasil siap 5 detik setelah game ditutup.
 - Layar penuh tidak mengambil fokus. Butuh aturan jendela KDE, dipasang oleh `pasang.sh`.
 - Hasil tetap muncul walau layar kedua sedang dikecilkan.
 - Angka 10 sesi lama sama dengan hitungan versi Python.
 
 Belum diuji:
 
-- Halaman hasil setelah sesi GTA sungguhan.
-- Mode layar penuh di monitor asli.
+- Fokus game waktu layar penuh terbuka di monitor asli.
+- Satu sesi oleh adikku.
 - Pengaruh ke fps, butuh satu sesi penuh tanpa compile.
 
 ## 9. Urutan pengerjaan
