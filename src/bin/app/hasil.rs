@@ -103,7 +103,7 @@ fn kartu_kosong(s: &Sesi, pendek: bool) -> Papan {
     if !pendek {
         p.tulis(di(60., 150.), tebal(40., TERANG), "Your next session goes here");
         p.tulis(di(60., 214.), biasa(24., REDUP).baris(1.35), "Play for at least 15 minutes and the two sessions\nwill be shown side by side.");
-        p.taruh(&garis::colokan(58, TERANG), di(60., 304.));
+        p.taruh(&garis::colokan(58, REDUP, 2.5, [7., 7.]), di(60., 304.));
         return p;
     }
     let menit = s.ringkas.menit.floor() as usize;
@@ -189,7 +189,7 @@ fn penuh(lok: &Rc<Lokasi>, pc: Pc, s: &Sesi, b: Option<&Sesi>) -> Widget {
     let t = Tulisan::baru(tebal(26., TERANG), "How did it feel?");
     t.label.set_margin_top(6);
     k.append(&t.label);
-    k.append(&isi::rasa(lok, &s.id, 21., "tepi-16", 3, 8));
+    k.append(&isi::rasa(lok, &s.id, 21., "tepi-16", 3, 8, || ()));
     p.taruh(&k, kotak(1440., 736., 440., 0.));
     p.akar.upcast()
 }
@@ -293,7 +293,7 @@ fn ringkas(lok: &Rc<Lokasi>, pc: Pc, s: &Sesi, b: Option<&Sesi>) -> Widget {
     let teks = b.map_or_else(|| format!("You played {}, {}.", s.port, ringkas_setting(s)), |b| kalimat_setting(s, b));
     sisip(Tulisan::baru(biasa(17., TERANG).baris(1.3), &teks).lipat().label.upcast_ref(), 12);
     sisip(&judul("How did it feel?"), 12);
-    sisip(isi::rasa(lok, &s.id, 17., "tepi-13", 3, 6).upcast_ref(), 5);
+    sisip(isi::rasa(lok, &s.id, 17., "tepi-13", 3, 6, || ()).upcast_ref(), 5);
     k.set_margin_bottom(16);
     k.upcast()
 }

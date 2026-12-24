@@ -78,7 +78,7 @@ pub fn daftar_setting(v: &[(String, String)], lebar: f64, nama: f64, besar: f64,
 }
 
 /// Pilihan rasa main, `sebaris` tombol tiap baris. Langsung disimpan.
-pub fn rasa(lok: &Rc<Lokasi>, id: &str, besar: f64, tepi: &str, sebaris: usize, jarak: i32) -> Kotak {
+pub fn rasa(lok: &Rc<Lokasi>, id: &str, besar: f64, tepi: &str, sebaris: usize, jarak: i32, selesai: impl Fn() + Clone + 'static) -> Kotak {
     let k = kolom(jarak);
     let ada = pengguna(lok).catatan.get(id).cloned().unwrap_or_default().rasa;
     for bagian in terjemah::RASA.chunks(sebaris) {
@@ -86,7 +86,7 @@ pub fn rasa(lok: &Rc<Lokasi>, id: &str, besar: f64, tepi: &str, sebaris: usize, 
         for (simpan, nama) in bagian {
             let t = pilihan_centang(nama, besar, ada.iter().any(|x| x == simpan));
             t.add_css_class(tepi);
-            let (lok, id) = (lok.clone(), id.to_string());
+            let (lok, id, selesai) = (lok.clone(), id.to_string(), selesai.clone());
             t.connect_toggled(move |t| {
                 ubah_pengguna(&lok, |p| {
                     let v = &mut p.catatan.entry(id.clone()).or_default().rasa;
@@ -95,6 +95,7 @@ pub fn rasa(lok: &Rc<Lokasi>, id: &str, besar: f64, tepi: &str, sebaris: usize, 
                         v.push((*simpan).into());
                     }
                 });
+                selesai();
             });
             b.append(&t);
         }
@@ -120,7 +121,7 @@ fn per_menit(v: impl Iterator<Item = (f64, Option<f64>)>, f: impl Fn(&[f64]) -> 
 
 /// Grafik per menit: sesi ini terang, pembanding teal di belakangnya. `y` memberi tinggi 0 sampai 1.
 fn grafik(seri: [Seri; 2], w: f64, h: f64, huruf: f64, tanda: &[f64], y: impl Fn(f64) -> f64 + 'static) -> Papan {
-    let p = Papan::baru(w, h, false);
+    let p = Papan::lentur(w, h);
     let kiri = tanda.iter().map(|t| angka(*t, 0).len()).max().unwrap_or(2) as f64 * huruf * 0.62 + 8.;
     let x = seri.iter().flatten().map(|t| t.0).fold(1., f64::max);
     let garis: Vec<f64> = tanda.iter().map(|t| y(*t)).collect();
@@ -149,7 +150,7 @@ fn grafik(seri: [Seri; 2], w: f64, h: f64, huruf: f64, tanda: &[f64], y: impl Fn
         }
         Ok(())
     });
-    p.taruh(&l.area, di(kiri, 0.));
+    p.taruh(&l.area, sampai(kiri, 0., 0., h));
     p
 }
 
@@ -187,19 +188,19 @@ pub fn frame(w: i32, h: i32, fps: f64, warna: Warna, tebal: f64) -> gtk::Drawing
     }).area
 }
 
-/// Tanda patah di bawah baris sesi, satu titik per menit: garis putus di menit yang patah.
-pub fn garis_menit(w: i32, s: &Sesi, warna: Warna, per_menit: f64) -> gtk::DrawingArea {
+/// Garis di bawah baris sesi, bolong di menit yang patah. Tipis kalau jedanya tidak tercatat.
+pub fn garis_menit(w: i32, s: &Sesi, warna: Warna) -> Lukisan<Warna> {
     let (menit, tanda) = (s.ringkas.menit, garis::tanda_sesi(s, s.ringkas.menit.round().max(1.) as usize));
-    Lukisan::baru(w, 12, (), move |cr, w, _, ()| {
-        let panjang = (menit * per_menit).min(w);
-        sumber(cr, warna, 1.);
+    Lukisan::baru(w, 12, warna, move |cr, w, _, warna| {
+        let panjang = (menit * 4.15).min(w);
+        sumber(cr, *warna, 1.);
         if tanda.is_empty() {
-            cr.rectangle(0., 6., panjang, 1.5);
+            cr.rectangle(0., 5.5, panjang, 1.);
         }
         let langkah = panjang / tanda.len().max(1) as f64;
         for (i, _) in tanda.iter().enumerate().filter(|(_, t)| **t != garis::Tanda::Patah) {
             cr.rectangle(i as f64 * langkah, 4., langkah + 0.1, 4.);
         }
         cr.fill()
-    }).area
+    })
 }

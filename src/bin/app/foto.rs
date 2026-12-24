@@ -212,8 +212,8 @@ fn gambar_kaca(folder: &Path, w: usize, h: usize, gelap: f32, stiker: &[Stiker])
         let (lebar, tinggi) = (sw.round() as usize, sh.round() as usize);
         let kecil = skala(&p, 4, [0.0, 0.0, p.w as f64, p.h as f64], lebar, tinggi);
         let (x, y) = (x.round() as usize, y.round() as usize);
-        for (n, c) in kecil.chunks_exact(4).enumerate() {
-            timpa(x + n % lebar, y + n / lebar, [c[0], c[1], c[2], c[3]]);
+        for (n, c) in kecil.as_chunks::<4>().0.iter().enumerate() {
+            timpa(x + n % lebar, y + n / lebar, *c);
         }
     }
     if w == 1017 {

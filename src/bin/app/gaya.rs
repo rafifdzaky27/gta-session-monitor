@@ -229,8 +229,58 @@ pub fn pilihan_centang(teks: &str, besar: f64, aktif: bool) -> gtk::ToggleButton
     b
 }
 
+/// Kotak centang dengan tulisan di sampingnya.
+pub fn centang(teks: &str, aktif: bool) -> gtk::CheckButton {
+    gtk::CheckButton::builder().child(&Tulisan::baru(biasa(15.0, TERANG), teks).lipat().label).active(aktif).css_classes(["centang"]).build()
+}
+
+/// Pilihan yang terbuka ke bawah, dengan centang di yang sedang dipakai.
+pub fn turun(besar: f64) -> gtk::DropDown {
+    let d = gtk::DropDown::builder().css_classes(["turun"]).build();
+    let pabrik = |di_tombol: bool| {
+        let f = gtk::SignalListItemFactory::new();
+        let lemah = d.downgrade();
+        f.connect_setup(move |_, i| {
+            let Some(i) = i.downcast_ref::<gtk::ListItem>() else { return };
+            let t = Tulisan::baru(biasa(besar, TERANG), "").label;
+            t.set_hexpand(true);
+            t.set_ellipsize(pango::EllipsizeMode::End);
+            let k = gtk::Box::builder().spacing(8).build();
+            let g = ikon(if di_tombol { "chevron-down" } else { "check" }, (besar * 1.4).round() as i32);
+            k.append(&t);
+            k.append(&g);
+            i.set_child(Some(&k));
+            if !di_tombol && let Some(d) = lemah.upgrade() {
+                let i = i.downgrade();
+                d.connect_selected_notify(move |d| tandai_dipilih(i.upgrade().as_ref(), d));
+            }
+        });
+        let lemah = d.downgrade();
+        f.connect_bind(move |_, i| {
+            let Some(i) = i.downcast_ref::<gtk::ListItem>() else { return };
+            let teks = i.item().and_downcast::<gtk::StringObject>().map(|s| s.string()).unwrap_or_default();
+            if let Some(t) = i.child().and_then(|k| k.first_child()).and_downcast::<Label>() {
+                t.set_text(&teks);
+            }
+            if !di_tombol && let Some(d) = lemah.upgrade() {
+                tandai_dipilih(Some(i), &d);
+            }
+        });
+        f
+    };
+    d.set_factory(Some(&pabrik(true)));
+    d.set_list_factory(Some(&pabrik(false)));
+    d
+}
+
+fn tandai_dipilih(i: Option<&gtk::ListItem>, d: &gtk::DropDown) {
+    if let Some(i) = i && let Some(g) = i.child().and_then(|k| k.last_child()) {
+        g.set_opacity(if i.position() == d.selected() { 1.0 } else { 0.0 });
+    }
+}
+
 pub fn pasang_css(layar: &gdk::Display) {
     let css = gtk::CssProvider::new();
-    css.load_from_string(concat!(include_str!("lama.css"), include_str!("gaya.css")));
+    css.load_from_string(include_str!("gaya.css"));
     gtk::style_context_add_provider_for_display(layar, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
 }

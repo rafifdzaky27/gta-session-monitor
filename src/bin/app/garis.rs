@@ -199,13 +199,27 @@ pub fn tanda_sesi(s: &catatan_gta::model::Sesi, bagian: usize) -> Vec<Tanda> {
     }).collect()
 }
 
+/// Kabel dari colokan sesi ke PC: selubung, isi, lalu garis-garis frame. Jalurnya dibuat oleh `jalur`.
+pub fn kabel_sesi(cr: &Context, warna: Warna, jalur: impl Fn()) -> Result<(), Error> {
+    for (w, tebal, putus) in [(0x050B0D, 15.0, &[][..]), (0x1E444A, 11.0, &[]), (warna, 5.0, &[6.0, 7.0])] {
+        cr.new_path();
+        jalur();
+        sumber(cr, w, 1.0);
+        cr.set_line_width(tebal);
+        cr.set_dash(putus, 0.0);
+        cr.stroke()?;
+    }
+    cr.set_dash(&[], 0.0);
+    Ok(())
+}
+
 /// Lingkaran putus-putus: tempat colokan yang masih kosong.
-pub fn colokan(besar: i32, warna: Warna) -> DrawingArea {
+pub fn colokan(besar: i32, warna: Warna, tebal: f64, putus: [f64; 2]) -> DrawingArea {
     Lukisan::baru(besar, besar, (), move |cr, w, _, ()| {
-        cr.arc(w / 2.0, w / 2.0, w / 2.0 - 1.5, 0.0, std::f64::consts::TAU);
+        cr.arc(w / 2.0, w / 2.0, (w - tebal) / 2.0, 0.0, std::f64::consts::TAU);
         sumber(cr, warna, 1.0);
-        cr.set_line_width(2.0);
-        cr.set_dash(&[7.0, 5.0], 0.0);
+        cr.set_line_width(tebal);
+        cr.set_dash(&putus, 0.0);
         cr.stroke()
     }).area
 }

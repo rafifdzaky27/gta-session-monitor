@@ -32,3 +32,67 @@ scrollbar slider { background: alpha(#F4EEE3, 0.26); border: none; border-radius
 .garis-bawah { border-bottom: 1px solid alpha(#F4EEE3, 0.17); }
 .kosong { background: #081114; }
 .isi-redup { background: #1E444A; }
+
+/* Aplikasi utama */
+window.utama { border-radius: 10px; }
+window.utama.maximized { border-radius: 0; }
+.dasar { background: #050B0D; }
+.kepala-jendela { background: #0C1C1F; background-image: none; border: none; box-shadow: none; min-height: 40px; padding: 0; border-radius: 10px 10px 0 0; }
+.maximized .kepala-jendela { border-radius: 0; }
+.kepala-jendela .tombol { min-width: 34px; min-height: 34px; background: transparent; }
+.kepala-jendela .tombol:hover { background: alpha(#F4EEE3, 0.18); }
+.kepala-jendela .tombol:active { background: alpha(#F4EEE3, 0.26); }
+.kepala-jendela .tombol:focus-visible { outline-offset: -2px; }
+.samping { background: #091417; border-radius: 0 0 0 10px; }
+.samping list { background: transparent; }
+.sesi { background: transparent; padding: 0; margin-bottom: 2px; border-radius: 0; color: #F4EEE3; outline: 2px solid transparent; outline-offset: -2px; }
+.sesi:hover { background: alpha(#F4EEE3, 0.06); }
+.sesi:focus-visible { outline-color: #F4EEE3; }
+.sesi.ini { background: alpha(#F4EEE3, 0.14); }
+.sesi.lawan { background: alpha(#5FB0B4, 0.17); }
+.colok { min-width: 16px; min-height: 16px; border: 3px solid #050B0D; border-radius: 11px; background: #17363A; }
+.colok.ini { background: #F4EEE3; }
+.colok.ikut { background: #9FB0AE; }
+.colok.lawan { background: #5FB0B4; }
+.sesi:hover .colok:not(.ini):not(.lawan):not(.ikut) { background: #2B5A60; }
+
+.tombol.tab { min-height: 44px; padding: 0 18px; }
+.tombol.tepi-16 { min-height: 44px; }
+.tombol.pekat { background: #26302F; }
+.tombol.pekat:hover { background: #38413F; }
+.tombol.pekat:active { background: #4A524F; }
+.tombol.laci { min-height: 44px; padding: 0 14px 0 10px; }
+.tombol.selesai { min-height: 48px; padding: 0 28px; }
+
+.turun > button { background: alpha(#F4EEE3, 0.10); background-image: none; border: none; box-shadow: none; border-radius: 6px; min-height: 44px; padding: 0 8px 0 12px; color: #F4EEE3; outline: 2px solid transparent; outline-offset: 2px; }
+.turun > button:hover { background: alpha(#F4EEE3, 0.18); }
+.turun > button:active, .turun > button:checked { background: alpha(#F4EEE3, 0.26); }
+.turun > button:focus-visible { outline-color: #F4EEE3; }
+.turun > button arrow { min-width: 0; min-height: 0; -gtk-icon-size: 0; margin: 0; padding: 0; }
+.turun > button > box { border-spacing: 0; }
+.turun popover > contents { background: #0C1C1F; color: #F4EEE3; border: 1px solid alpha(#F4EEE3, 0.2); border-radius: 6px; padding: 4px; box-shadow: none; }
+.turun popover listview { background: transparent; }
+.turun popover row { min-height: 40px; padding: 0 8px; border-radius: 4px; color: #F4EEE3; background: transparent; outline: none; }
+.turun popover row:hover, .turun popover row:selected, .turun popover row:focus { background: alpha(#F4EEE3, 0.12); }
+
+.centang { padding: 0; border-spacing: 9px; min-height: 44px; border-radius: 4px; outline: 2px solid transparent; outline-offset: 2px; background: transparent; }
+.centang:focus-visible { outline-color: #F4EEE3; }
+.centang check { min-width: 16px; min-height: 16px; margin: 0; padding: 0; border: 2px solid #8FA3A1; border-radius: 4px; background: transparent; background-image: none; box-shadow: none; color: #050B0D; -gtk-icon-size: 16px; }
+.centang:hover check { border-color: #F4EEE3; }
+.centang check:checked { background: #F4EEE3; border-color: #F4EEE3; }
+.catatan { background: alpha(#F4EEE3, 0.07); background-image: none; border: 1px solid #8FA3A1; border-radius: 6px; min-height: 42px; padding: 0 14px; font-size: 17px; color: #F4EEE3; caret-color: #F4EEE3; box-shadow: none; outline: 2px solid transparent; outline-offset: 2px; }
+.catatan:focus-within { outline-color: #F4EEE3; }
+.bagian { border-top: 1px solid alpha(#F4EEE3, 0.2); padding-top: 14px; }
+
+.tutup-kiri { background: linear-gradient(to right, #050B0D 0%, #050B0D 86%, alpha(#050B0D, 0) 100%); }
+.tutup-kanan { background: linear-gradient(to right, alpha(#050B0D, 0), #050B0D); }
+.alas-teks { background: alpha(#050B0D, 0.85); }
+.petunjuk-tarik { background: #FFD079; border-radius: 6px; padding: 9px 14px; }
+
+.kartu-pc { background: #081114; border: 1px solid #3A4A4C; border-radius: 8px; padding: 2px; }
+.kartu-pc:hover { border-color: #9FB0AE; }
+.kartu-pc.dipilih { background: #0C1C1F; border: 3px solid #F4EEE3; padding: 0; }
+.pilih-pc { padding: 0; border-spacing: 14px; border-radius: 4px; outline: 2px solid transparent; outline-offset: 4px; background: transparent; }
+.pilih-pc:focus-visible { outline-color: #F4EEE3; }
+.pilih-pc radio { min-width: 20px; min-height: 20px; margin: 0; padding: 0; border: 2px solid #9FB0AE; border-radius: 12px; background: transparent; background-image: none; box-shadow: none; -gtk-icon-source: none; }
+.pilih-pc radio:checked { border-color: #F4EEE3; background: radial-gradient(circle, #F4EEE3 6px, transparent 6.5px); }

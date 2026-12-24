@@ -1,16 +1,15 @@
+mod daftar;
 mod foto;
 mod garis;
 mod gaya;
-mod grafik;
 mod hasil;
-mod hasil_lama;
 mod isi;
 mod layar;
 mod monitor;
 mod papan;
+mod sesi;
 mod strip;
 mod utama;
-mod widget;
 
 use catatan_gta::dasar::Lokasi;
 use gtk::{Application, gdk, glib, prelude::*};
@@ -54,7 +53,7 @@ fn foto(app: &Application) {
     let angka = |nama: &str| env::var(nama).ok().and_then(|t| t.parse::<i32>().ok());
     // Opsional: pakai jendela setinggi sekian, tekan tombol berurutan (dipisah "|"), dan tunggu lebih lama.
     if let (Some(w), Some(t)) = (app.windows().first(), angka("CATATAN_GTA_TINGGI")) {
-        w.set_default_size(1240, t);
+        w.set_default_size(angka("CATATAN_GTA_LEBAR").unwrap_or(1240), t);
     }
     let mut tekan: Vec<String> = env::var("CATATAN_GTA_TEKAN").map_or(vec![], |t| t.split('|').rev().map(Into::into).collect());
     let (app, mut tunggu) = (app.clone(), angka("CATATAN_GTA_TUNGGU").unwrap_or(1500) / 100);
@@ -69,14 +68,24 @@ fn foto(app: &Application) {
             tunggu = 12;
             return glib::ControlFlow::Continue;
         }
+        // Pilihan yang sedang terbuka punya permukaan sendiri, jadi difoto sendiri.
+        let isi = cari_popover(w.upcast_ref()).unwrap_or(w.clone().upcast());
         let s = gtk::Snapshot::new();
-        gtk::WidgetPaintable::new(Some(&w)).snapshot(&s, w.width() as f64, w.height() as f64);
+        gtk::WidgetPaintable::new(Some(&isi)).snapshot(&s, isi.width() as f64, isi.height() as f64);
         // Kosong kalau jendelanya sedang digambar ulang: coba lagi.
         let (Some(n), Some(r)) = (s.to_node(), w.renderer()) else { return glib::ControlFlow::Continue };
         println!("foto {}x{} {:?}", w.width(), w.height(), r.render_texture(n, None).save_to_png(&path));
         app.quit();
         glib::ControlFlow::Break
     });
+}
+
+#[cfg(feature = "foto")]
+fn cari_popover(w: &gtk::Widget) -> Option<gtk::Widget> {
+    if w.is::<gtk::Popover>() && w.is_mapped() {
+        return Some(w.clone());
+    }
+    std::iter::successors(w.first_child(), |a| a.next_sibling()).find_map(|a| cari_popover(&a))
 }
 
 /// Tombol yang tampil, dicari dari keterangan atau tulisannya.

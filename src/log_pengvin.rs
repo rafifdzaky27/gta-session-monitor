@@ -129,7 +129,9 @@ pub fn olah(js: &Path, lok: &Lokasi) -> Hasil<Option<Sesi>> {
 
     let (mut menu, mut ada_fps, mut render) = (true, false, None);
     let mut tepi: VecDeque<DateTime> = VecDeque::new();
-    let (mut potongan, mut jeda, mut ubah): (Vec<Potong>, Vec<(DateTime, f64, f64)>, Vec<(String, String)>) = Default::default();
+    let mut potongan: Vec<Potong> = vec![];
+    let mut jeda: Vec<(DateTime, f64, f64)> = vec![];
+    let mut ubah: Vec<(String, String)> = vec![];
     let mut baca = BufReader::new(File::open(js.with_extension("log"))?);
     let mut mentah = vec![];
     while { mentah.clear(); baca.read_until(b'\n', &mut mentah)? > 0 } {

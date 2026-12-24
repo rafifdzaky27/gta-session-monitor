@@ -11,6 +11,9 @@ enum Isi {
     Strip(Strip),
 }
 
+/// Yang terakhir digambar: keadaannya dan isi berkasnya, untuk tahu apa yang berubah.
+type Gambaran = (Tampil, [Option<Vec<u8>>; 3]);
+
 struct Layar {
     diri: std::rc::Weak<Layar>,
     app: Application,
@@ -32,7 +35,7 @@ struct Layar {
     buka: RefCell<Option<String>>,
     tutup: RefCell<Option<String>>,
     terakhir: RefCell<Option<Sesi>>,
-    lalu: RefCell<Option<(Tampil, [Option<Vec<u8>>; 3])>>,
+    lalu: RefCell<Option<Gambaran>>,
 }
 
 /// Layar yang bukan layar game: yang paling kecil kalau ada lebih dari satu.

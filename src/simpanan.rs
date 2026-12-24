@@ -92,11 +92,10 @@ pub fn impor_vodka(lok: &Lokasi, berkas: &[PathBuf], ulang: bool) {
         let Ok(isi) = fs::read(f) else { continue };
         for s in log_vodka::olah(&String::from_utf8_lossy(&isi)) {
             let tujuan = lok.sesi().join(format!("{}.json", s.id));
-            if ulang || !tujuan.exists() {
-                if let Err(e) = simpan(&tujuan, &s) {
+            if (ulang || !tujuan.exists())
+                && let Err(e) = simpan(&tujuan, &s) {
                     eprintln!("{}: {e}", s.id);
                 }
-            }
         }
         lihat.insert(kunci, tanda);
     }

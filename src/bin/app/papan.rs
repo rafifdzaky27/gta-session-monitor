@@ -11,19 +11,31 @@ pub struct Letak {
     pub w: f64,
     pub h: f64,
     pub jangkar: f64,
+    /// Lebarnya sampai sejauh ini dari tepi kanan papan.
+    pub tepi: Option<f64>,
 }
 
 pub const fn di(x: f64, y: f64) -> Letak {
-    Letak { x, y, w: 0.0, h: 0.0, jangkar: 0.0 }
+    Letak { x, y, w: 0.0, h: 0.0, jangkar: 0.0, tepi: None }
 }
 
 pub const fn kotak(x: f64, y: f64, w: f64, h: f64) -> Letak {
-    Letak { x, y, w, h, jangkar: 0.0 }
+    Letak { x, y, w, h, jangkar: 0.0, tepi: None }
 }
 
 /// Rata tengah di `x`.
 pub const fn tengah(x: f64, y: f64) -> Letak {
-    Letak { x, y, w: 0.0, h: 0.0, jangkar: 0.5 }
+    Letak { x, y, w: 0.0, h: 0.0, jangkar: 0.5, tepi: None }
+}
+
+/// Tepi kanannya sejauh `x` dari tepi kanan papan yang lentur.
+pub const fn dari_kanan(x: f64, y: f64) -> Letak {
+    Letak { x: -x, y, w: 0.0, h: 0.0, jangkar: 1.0, tepi: None }
+}
+
+/// Selebar papan yang lentur, sisa `tepi` di kanan.
+pub const fn sampai(x: f64, y: f64, tepi: f64, h: f64) -> Letak {
+    Letak { x, y, w: 0.0, h, jangkar: 0.0, tepi: Some(tepi) }
 }
 
 mod dalam {
@@ -35,6 +47,7 @@ mod dalam {
     pub struct Denah {
         pub ukuran: Cell<(f64, f64)>,
         pub skala: Cell<bool>,
+        pub lentur: Cell<bool>,
         pub isi: RefCell<Vec<(glib::WeakRef<Widget>, Letak)>>,
     }
 
@@ -64,10 +77,12 @@ mod dalam {
             for (a, l) in &*self.isi.borrow() {
                 let Some(a) = a.upgrade().filter(|a| a.should_layout()) else { continue };
                 let (min, alami, ..) = a.measure(Orientation::Horizontal, -1);
-                let cw = if l.w > 0.0 { (l.w.round() as i32).max(min) } else { alami };
+                // Papan lentur bisa lebih lebar dari desainnya, jadi x negatif dihitung dari kanan.
+                let x = if self.lentur.get() && (l.x < 0.0 || l.x == 0.0 && l.jangkar == 1.0) { f64::from(lebar) + l.x } else { l.x };
+                let cw = if let Some(t) = l.tepi { ((f64::from(lebar) - x - t) as i32).max(min) } else if l.w > 0.0 { (l.w.round() as i32).max(min) } else { alami };
                 let (min, alami, ..) = a.measure(Orientation::Vertical, cw);
                 let ch = if l.h > 0.0 { (l.h.round() as i32).max(min) } else { alami };
-                let (x, y) = (ox + (l.x - l.jangkar * f64::from(cw)) * k, oy + l.y * k);
+                let (x, y) = (ox + (x - l.jangkar * f64::from(cw)) * k, oy + l.y * k);
                 let t = gsk::Transform::new().translate(&graphene::Point::new(x.round() as f32, y.round() as f32)).scale(k as f32, k as f32);
                 a.allocate(cw, ch, -1, Some(t));
             }
@@ -93,6 +108,14 @@ impl Papan {
         let akar = Kotak::builder().overflow(Overflow::Hidden).build();
         akar.set_layout_manager(Some(denah.clone()));
         Self { akar, denah }
+    }
+
+    /// Tidak diskala, tapi melebar mengikuti tempatnya. `w` jadi lebar paling sempitnya.
+    pub fn lentur(w: f64, h: f64) -> Self {
+        let p = Self::baru(w, h, false);
+        p.denah.imp().lentur.set(true);
+        p.akar.set_hexpand(true);
+        p
     }
 
     pub fn taruh(&self, w: &impl IsA<Widget>, l: Letak) {

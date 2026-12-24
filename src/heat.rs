@@ -234,7 +234,7 @@ impl HeatMap {
         assert_eq!(rgb.len(), width * height * 3, "rgb must be width * height * 3 bytes");
         let s = if pc == Pc::Ai { &AI } else { &MB530P };
         let cooler = |x: f32, y: f32| if pc == Pc::Ai { to_box(x, y, &s.cpu) } else { (x - 623.).hypot(y - 245.) - 82. };
-        let light = rgb.chunks_exact(3).map(|p| ((0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.).powf(0.62)).collect();
+        let light = rgb.as_chunks::<3>().0.iter().map(|p| ((0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.).powf(0.62)).collect();
         let at = |i: usize, j: usize| (view.x + (i as f32 + 0.5) / width as f32 * view.w, view.y + (j as f32 + 0.5) / height as f32 * view.h);
 
         let parts: [&(dyn Fn(f32, f32) -> f32 + Sync); 7] = [
@@ -272,7 +272,7 @@ impl HeatMap {
         let rows = |first: usize, rgb: &[u8]| {
             let mut inside = Vec::with_capacity(rgb.len() / 3);
             let mut seen = [(); 2].map(|_| Vec::with_capacity(rgb.len() / 3));
-            for (k, p) in rgb.chunks_exact(3).enumerate() {
+            for (k, p) in rgb.as_chunks::<3>().0.iter().enumerate() {
                 let (x, y) = place(first * width + k);
                 let within = (in_case(pc, x, y) * 255.).round() as u8;
                 let both = photo(pc, [p[0], p[1], p[2]].map(|v| v as f32 / 255.), x, y, within as f32 / 255.);
@@ -321,7 +321,7 @@ impl HeatMap {
     pub fn render(&mut self, t: &Temps, look: Look, pull: f32, out: &mut Vec<u8>) {
         out.resize(self.width * self.height * 4, 255);
         if look == Look::Off {
-            for (px, c) in out.chunks_exact_mut(4).zip(&self.seen[0]) {
+            for (px, c) in out.as_chunks_mut::<4>().0.iter_mut().zip(&self.seen[0]) {
                 px.copy_from_slice(&[c[0], c[1], c[2], 255]);
             }
             return;
@@ -342,7 +342,7 @@ impl HeatMap {
         let warm = [smoothstep(50., 85., t.cpu) / 255., smoothstep(50., 85., t.gpu_edge) * 0.55 / 255.];
         let hot = if let Look::HotParts(limit) = look { [t.cpu >= limit, t.gpu_hotspot >= limit] } else { [false; 2] };
         let photo = &self.seen[usize::from(hot != [false; 2])];
-        for (k, px) in out.chunks_exact_mut(4).enumerate() {
+        for (k, px) in out.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let show = |i: usize, w: usize| if hot[i] { self.part[k][i][w] } else { 0 };
             let mut mix = match look {
                 Look::Off => 0.,
