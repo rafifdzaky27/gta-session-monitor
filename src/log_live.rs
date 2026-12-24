@@ -2,7 +2,7 @@
 
 use crate::dasar::{JEDA_TIDUR, angka, detik, jeda_terlama, polos, waktu_log};
 use jiff::civil::DateTime;
-use std::{fs::{self, File}, io::{Read, Seek, SeekFrom}, path::{Path, PathBuf}};
+use std::{collections::VecDeque, fs::{self, File}, io::{Read, Seek, SeekFrom}, path::{Path, PathBuf}};
 
 #[derive(Default)]
 pub struct LogLive {
@@ -14,7 +14,11 @@ pub struct LogLive {
     fps: Option<(DateTime, f64)>,
     layar: Option<(DateTime, f64)>,
     jeda: Option<(DateTime, f64)>,
+    jendela: VecDeque<(DateTime, f64)>,
 }
+
+/// 5 menit, satu jendela tiap 5 detik.
+const JENDELA: usize = 60;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Angka {
@@ -68,6 +72,43 @@ impl LogLive {
         } else {
             self.layar = angka(&l, "presents").map(|n| (t, n / 5.0));
             self.jeda = jeda_terlama(&l).filter(|j| *j > 0.0 && *j < JEDA_TIDUR).map(|j| (t, j));
+            // Log yang dibaca dari awal bisa mulai saat menu masih terbuka.
+            if let Some(j) = self.jeda.filter(|_| !self.menu) {
+                self.jendela.push_back(j);
+                if self.jendela.len() > JENDELA {
+                    self.jendela.pop_front();
+                }
+            }
         }
+    }
+
+    /// Jeda terlama tiap jendela dalam 5 menit terakhir.
+    pub fn jendela(&self, kini: DateTime) -> Vec<f64> {
+        self.jendela.iter().filter(|x| detik(kini, x.0) <= 5.0 * JENDELA as f64 + 10.0).map(|x| x.1).collect()
+    }
+}
+
+#[cfg(test)]
+mod uji {
+    use super::*;
+    use jiff::ToSpan;
+
+    #[test]
+    fn jendela_sekali_per_baris_dan_menu_tidak_ikut() {
+        let mut l = LogLive::default();
+        let awal: DateTime = "2026-12-23T12:00:00".parse().unwrap();
+        let waktu = |d: i64| (awal + d.seconds()).strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
+        let gambar = |d: i64, ms: f64| format!(r#"{} INFO last 5 s of paced presents on_screen_gaps_ms="16.7 [12.1, {ms}]" presents=299"#, waktu(d));
+        for i in 0..70 {
+            l.baris(&gambar(i * 5, if i == 69 { 118.0 } else { 40.0 }));
+        }
+        let kini = waktu_log(&waktu(350)).unwrap();
+        let v = l.jendela(kini);
+        assert_eq!((v.len(), v[59], v[58]), (60, 118.0, 40.0));
+        l.baris(&format!(r#"{} INFO event="frontend_menu" in_menu=true"#, waktu(351)));
+        l.baris(&gambar(360, 900.0));
+        assert_eq!(l.jendela(kini).last(), Some(&118.0));
+        // Setelah lama di menu, jendela lama tidak lagi termasuk 5 menit terakhir.
+        assert!(l.jendela(kini + 10.minutes()).is_empty());
     }
 }

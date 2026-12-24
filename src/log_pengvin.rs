@@ -31,6 +31,7 @@ pub fn ringkas(potongan: &[Potong], sensor: &[Sampel]) -> Ringkas {
         cpu: tengah(|r| r.cpu_c),
         cpu_maks: puncak(|r| r.cpu_c),
         hotspot_maks: puncak(|r| r.hotspot_c),
+        edge_maks: maks(sensor.iter().filter_map(|r| r.gpu_c)),
         vram_maks: puncak(|r| r.vram_mb),
         ram_maks: puncak(|r| r.ram_game_mb),
         kipas: tengah(|r| r.kipas),
@@ -83,7 +84,7 @@ pub fn sensor_untuk(folder: &Path, mulai: DateTime, selesai: DateTime) -> Vec<Sa
             }
             hasil.push(Sampel {
                 t, ram_game_mb: ambil("ram_game_mb"), swap_mb: ambil("swap_mb"), vram_mb: ambil("vram_mb"), gpu_persen: ambil("gpu_persen"),
-                hotspot_c: ambil("hotspot_c"), gpu_w: ambil("gpu_w"), cpu_c: ambil("cpu_c"), cpu_mhz: ambil("cpu_mhz_max"),
+                gpu_c: Some(ambil("gpu_c")).filter(|c| *c > 0.0), hotspot_c: ambil("hotspot_c"), gpu_w: ambil("gpu_w"), cpu_c: ambil("cpu_c"), cpu_mhz: ambil("cpu_mhz_max"),
                 kipas: ambil("kipas_cpu_rpm"), cpu_persen: ambil("cpu_persen"), nvme_c: ambil("nvme_c"),
                 io_tunggu: ambil("io_tunggu"), swap_masuk: ambil("swap_masuk_mb"),
             });
@@ -123,7 +124,7 @@ pub fn olah(js: &Path, lok: &Lokasi) -> Hasil<Option<Sesi>> {
     let j: Value = serde_json::from_str(&fs::read_to_string(js)?)?;
     let waktu = |k: &str| j[k].as_str().and_then(|s| s.parse::<Timestamp>().ok()).map(lokal);
     let Some(selesai) = waktu("ended") else { return Ok(None) };
-    let mulai = waktu("started").ok_or("waktu mulai tidak ada")?;
+    let mulai = waktu("started").ok_or("The log has no start time.")?;
     let (d, g) = (&j["settings"]["display"], &j["settings"]["graphics"]);
 
     let (mut menu, mut ada_fps, mut render) = (true, false, None);
@@ -168,7 +169,7 @@ pub fn olah(js: &Path, lok: &Lokasi) -> Hasil<Option<Sesi>> {
         }
     }
     if !ada_fps && detik(selesai, mulai) > 600.0 {
-        return Err("tidak ada baris fps di log, mungkin formatnya berubah".into());
+        return Err("There are no fps lines in the log. The PengVIn log format may have changed.".into());
     }
     pasangkan(&mut potongan, &jeda);
 
@@ -177,7 +178,7 @@ pub fn olah(js: &Path, lok: &Lokasi) -> Hasil<Option<Sesi>> {
     let mut kejadian = vec![];
     let kode = j["exit_code"].as_i64().unwrap_or(0);
     if kode != 0 || j["outcome"] != "exited" {
-        kejadian.push(Kejadian { id: "keluar".into(), tingkat: Tingkat::Merah, teks: format!("Game keluar tidak normal: {} (kode {kode})", j["outcome"].as_str().unwrap_or("tidak diketahui")) });
+        kejadian.push(Kejadian { id: "keluar".into(), tingkat: Tingkat::Merah, teks: "The game closed abnormally".into(), rinci: format!("{}, code {kode}", j["outcome"].as_str().unwrap_or("unknown reason")) });
     }
     let mut batas = d["frame_interval"].as_f64().filter(|x| *x > 0.0).map(|x| (1000.0 / x).round() as i64);
     if let Some(i) = ubah.iter().position(|x| x.0 == "Frame Rate Limit") {

@@ -1,6 +1,6 @@
 //! Aturan perbandingan (REQUIREMENTS.md bagian 4) dan cara menulis angkanya.
 
-use crate::model::Sesi;
+use crate::model::{Ringkas, Sesi};
 use serde_json::Value;
 
 pub const MIN_MENIT: f64 = 15.0;
@@ -8,39 +8,44 @@ const NYATA_FPS: f64 = 2.0;
 const NYATA_RENDAH: f64 = 6.0;
 const NYATA_PATAH: f64 = 11.0;
 
-/// Angka gaya Indonesia: 1.290,9
+/// 1,290.9
 pub fn angka(x: f64, desimal: usize) -> String {
     let s = format!("{:.desimal$}", x.abs());
     let (bulat, pecah) = s.split_once('.').unwrap_or((&s, ""));
     let mut hasil = String::new();
     for (i, c) in bulat.chars().enumerate() {
         if i > 0 && (bulat.len() - i) % 3 == 0 {
-            hasil.push('.');
+            hasil.push(',');
         }
         hasil.push(c);
     }
-    let pecah = pecah.trim_end_matches('0');
     if !pecah.is_empty() {
-        hasil = format!("{hasil},{pecah}");
+        hasil = format!("{hasil}.{pecah}");
     }
-    if x < 0.0 && hasil != "0" { format!("-{hasil}") } else { hasil }
+    if x < 0.0 && s.contains(|c: char| ('1'..='9').contains(&c)) { format!("-{hasil}") } else { hasil }
 }
 
 pub fn persen(x: f64) -> String {
     angka(x, 1) + "%"
 }
 
+/// "22 Dec"
+pub fn hari(t: jiff::civil::DateTime) -> String {
+    const BULAN: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    format!("{} {}", t.day(), BULAN[t.month() as usize - 1])
+}
+
+/// "22 Dec 21:05"
 pub fn tanggal(t: jiff::civil::DateTime) -> String {
-    const BULAN: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-    format!("{} {} {}", t.day(), BULAN[t.month() as usize - 1], crate::dasar::jam(t))
+    format!("{} {}", hari(t), crate::dasar::jam(t))
 }
 
 /// Nilai setting dalam bahasa yang dipakai di game.
 pub fn nilai(kunci: &str, v: &Value) -> String {
     let s = match v {
-        Value::Null => return "bawaan preset".into(),
+        Value::Null => return "preset default".into(),
         Value::Number(n) if kunci == "Jarak detail" => return format!("{}%", angka(n.as_f64().unwrap_or(0.0) * 100.0, 0)),
-        Value::Bool(b) => return if *b { "Nyala" } else { "Mati" }.into(),
+        Value::Bool(b) => return if *b { "On" } else { "Off" }.into(),
         Value::String(s) => s.clone(),
         lain => lain.to_string(),
     };
@@ -50,7 +55,7 @@ pub fn nilai(kunci: &str, v: &Value) -> String {
     match s.as_str() {
         "series_x" => "Series X", "series_s" => "Series S", "ps5" => "PS5", "ps5_pro" => "PS5 Pro", "fsr4" => "FSR 4", "fsr" => "FSR",
         "ultra_quality" => "Ultra Quality", "quality" => "Quality", "balanced" => "Balanced", "performance" => "Performance", "ultra_performance" => "Ultra Performance",
-        "native" => "Native AA", "xefg" => "XeFG 2x", "xess 2x" => "XeSS 2x", "off" | "false" => "Mati", "on" | "true" => "Nyala",
+        "native" => "Native AA", "xefg" => "XeFG 2x", "xess 2x" => "XeSS 2x", "off" | "false" => "Off", "on" | "true" => "On",
         "low" => "Low", "medium" => "Medium", "high" => "High", "ultra" => "Ultra", "full" => "Full",
         _ => return s,
     }.into()
@@ -63,7 +68,7 @@ fn setting(s: &Sesi, kunci: &str) -> String {
 /// "PS5 Pro, FSR Ultra Quality, XeFG 2x"
 pub fn ringkas_setting(s: &Sesi) -> String {
     let fg = setting(s, "Frame gen");
-    format!("{}, FSR {}, {}", setting(s, "Preset"), setting(s, "Kualitas FSR"), if fg == "Mati" { "tanpa frame gen".into() } else { fg })
+    format!("{}, FSR {}, {}", setting(s, "Preset"), setting(s, "Kualitas FSR"), if fg == "Off" { "no frame gen".into() } else { fg })
 }
 
 pub struct Beda {
@@ -99,13 +104,19 @@ pub enum Hasil {
     Buruk,
     Campur,
     Sama,
-    Belum,
+    /// Sesinya terlalu pendek.
+    Pendek,
+    /// Tidak ada sesi lain untuk dibandingkan.
+    Sendiri,
 }
 
 pub struct Putusan {
     pub hasil: Hasil,
     pub judul: &'static str,
+    /// "Median fps is up from 25.9 to 28.6."
     pub kalimat: String,
+    /// "Median fps is up by 2.7."
+    pub singkat: String,
 }
 
 fn kapital(s: &str) -> String {
@@ -113,40 +124,52 @@ fn kapital(s: &str) -> String {
     c.next().map_or(String::new(), |a| a.to_uppercase().chain(c).collect())
 }
 
+/// Selisih waktu patah lebih dari naik turun biasa: `Some(true)` kalau `a` lebih sering patah.
+pub fn lebih_patah(a: &Ringkas, b: &Ringkas) -> Option<bool> {
+    let (x, y) = (a.patah?, b.patah?);
+    ((x - y).abs() > NYATA_PATAH).then_some(x > y)
+}
+
 pub fn putusan(a: &Sesi, b: Option<&Sesi>) -> Putusan {
     let r = &a.ringkas;
+    let satu = |hasil, judul, kalimat: String| Putusan { hasil, judul, singkat: kalimat.clone(), kalimat };
     if r.menit < MIN_MENIT {
-        return Putusan { hasil: Hasil::Belum, judul: "Sesi terlalu pendek untuk disimpulkan", kalimat: format!("Baru {} menit gameplay, minimal {MIN_MENIT}.", angka(r.menit, 0)) };
+        return satu(Hasil::Pendek, "Too short to compare", format!("This session is saved, but it needs at least {MIN_MENIT} minutes of play before the numbers can be compared with another one."));
     }
     let Some(q) = b.map(|b| &b.ringkas) else {
-        return Putusan { hasil: Hasil::Belum, judul: "Belum ada pembanding", kalimat: "Sesi berikutnya akan dibandingkan dengan yang ini.".into() };
+        return satu(Hasil::Sendiri, "Nothing to compare with yet", format!("This is your first session of at least {MIN_MENIT} minutes, so the next one will be compared with it."));
     };
-    let (mut baik, mut buruk) = (vec![], vec![]);
+    // Tiap perubahan: kalimat lengkap dan kalimat pendek.
+    let (mut baik, mut buruk): (Vec<[String; 2]>, Vec<[String; 2]>) = (vec![], vec![]);
     let mut nilai = |x: Option<f64>, y: Option<f64>, batas: f64, nama: &str| {
         if let (Some(x), Some(y)) = (x, y) && (x - y).abs() > batas {
-            let arah = if x > y { "naik" } else { "turun" };
-            if x > y { &mut baik } else { &mut buruk }.push(format!("{nama} {arah} dari {} ke {}", angka(y, 1), angka(x, 1)));
+            let arah = if x > y { "up" } else { "down" };
+            if x > y { &mut baik } else { &mut buruk }.push([format!("{nama} is {arah} from {} to {}", angka(y, 1), angka(x, 1)), format!("{nama} is {arah} by {}", angka((x - y).abs(), 1))]);
         }
     };
-    nilai(r.fps, q.fps, NYATA_FPS, "fps");
-    nilai(r.fps_rendah, q.fps_rendah, NYATA_RENDAH, "5% terendah");
-    if let (Some(x), Some(y)) = (r.patah, q.patah) && (x - y).abs() > NYATA_PATAH {
-        let arah = if x < y { "jarang" } else { "sering" };
-        if x < y { &mut baik } else { &mut buruk }.push(format!("lebih {arah} patah, {} waktu main, tadinya {}", persen(x), persen(y)));
+    nilai(r.fps, q.fps, NYATA_FPS, "median fps");
+    nilai(r.fps_rendah, q.fps_rendah, NYATA_RENDAH, "the lowest 5%");
+    if let (Some(lebih), Some(x), Some(y)) = (lebih_patah(r, q), r.patah, q.patah) {
+        let k = format!("you spent {} of this session hitching, compared with {} the time before", persen(x), persen(y));
+        if lebih { &mut buruk } else { &mut baik }.push([k.clone(), k]);
     }
-    let (hasil, judul, kalimat) = match (baik.is_empty(), buruk.is_empty()) {
-        (false, false) => (Hasil::Campur, "Ada yang naik, ada yang turun", format!("{}. Tapi {}.", kapital(&baik.join(", ")), buruk.join(", "))),
-        (false, true) => (Hasil::Baik, "Lebih baik", kapital(&baik.join(", ")) + "."),
-        (true, false) => (Hasil::Buruk, "Lebih buruk", kapital(&buruk.join(", ")) + "."),
-        (true, true) => (Hasil::Sama, "Kurang lebih sama", format!("{} fps dan {} fps, masih dalam naik turun biasa.", angka(r.fps.unwrap_or(0.0), 1), angka(q.fps.unwrap_or(0.0), 1))),
+    let gabung = |v: &[[String; 2]], i: usize| v.iter().map(|k| kapital(&k[i]) + ".").collect::<Vec<_>>().join(" ");
+    let tapi = |i: usize| {
+        let deret = |v: &[[String; 2]]| v.iter().map(|k| k[i].clone()).collect::<Vec<_>>().join(" and ");
+        format!("{}, but {}.", kapital(&deret(&baik)), deret(&buruk))
     };
-    Putusan { hasil, judul, kalimat }
+    let (hasil, judul, [kalimat, singkat]) = match (baik.is_empty(), buruk.is_empty()) {
+        (false, false) => (Hasil::Campur, "Some better, some worse", [0, 1].map(tapi)),
+        (false, true) => (Hasil::Baik, "Better", [0, 1].map(|i| gabung(&baik, i))),
+        (true, false) => (Hasil::Buruk, "Worse", [0, 1].map(|i| gabung(&buruk, i))),
+        (true, true) => return satu(Hasil::Sama, "About the same", format!("{} fps this time and {} the time before, which is within the usual variation between sessions.", angka(r.fps.unwrap_or(0.0), 1), angka(q.fps.unwrap_or(0.0), 1))),
+    };
+    Putusan { hasil, judul, kalimat, singkat }
 }
 
 #[cfg(test)]
 mod uji {
     use super::*;
-    use crate::model::Ringkas;
     use jiff::civil::date;
 
     fn sesi(hari: i8, pemain: &str, menit: f64, fps: f64, rendah: f64, patah: Option<f64>) -> Sesi {
@@ -157,7 +180,7 @@ mod uji {
 
     #[test]
     fn format_angka() {
-        assert_eq!([angka(1290.92, 1), angka(29.0, 1), angka(-0.04, 1), angka(12.5, 0)], ["1.290,9", "29", "0", "12"]);
+        assert_eq!([angka(1290.92, 1), angka(29.0, 1), angka(-0.04, 1), angka(12.5, 0), angka(-2.5, 1)], ["1,290.9", "29.0", "0.0", "12", "-2.5"]);
     }
 
     #[test]
@@ -176,6 +199,16 @@ mod uji {
         assert_eq!(hasil(27.8, 24.2, Some(14.0)), Hasil::Buruk);
         assert_eq!(hasil(35.0, 30.0, None), Hasil::Baik);
         assert_eq!(hasil(35.0, 30.0, Some(40.0)), Hasil::Campur);
-        assert_eq!(putusan(&sesi(2, "Main", 9.0, 50.0, 40.0, None), Some(&dulu)).hasil, Hasil::Belum);
+        assert_eq!(putusan(&sesi(2, "Main", 9.0, 50.0, 40.0, None), Some(&dulu)).hasil, Hasil::Pendek);
+        assert_eq!(putusan(&dulu, None).hasil, Hasil::Sendiri);
+    }
+
+    #[test]
+    fn kalimat_dari_angka_yang_berubah() {
+        let p = |fps, patah| putusan(&sesi(2, "Main", 60.0, fps, 22.0, Some(patah)), Some(&sesi(1, "Main", 60.0, 25.9, 19.1, Some(22.1))));
+        let naik = p(28.6, 9.4);
+        assert_eq!(naik.kalimat, "Median fps is up from 25.9 to 28.6. You spent 9.4% of this session hitching, compared with 22.1% the time before.");
+        assert_eq!(naik.singkat, "Median fps is up by 2.7. You spent 9.4% of this session hitching, compared with 22.1% the time before.");
+        assert_eq!(p(29.1, 35.0).kalimat, "Median fps is up from 25.9 to 29.1, but you spent 35.0% of this session hitching, compared with 22.1% the time before.");
     }
 }

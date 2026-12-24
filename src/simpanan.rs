@@ -1,6 +1,6 @@
 //! Simpan dan muat sesi, status, dan pilihan pemakai.
 
-use crate::{dasar::*, log_pengvin, log_vodka, model::*};
+use crate::{dasar::*, log_pengvin, log_vodka, model::*, terjemah};
 use serde::{Serialize, de::DeserializeOwned};
 use std::{collections::BTreeMap, fs, io, path::{Path, PathBuf}, time::UNIX_EPOCH};
 
@@ -15,9 +15,10 @@ pub fn simpan<T: Serialize>(path: &Path, isi: &T) -> io::Result<()> {
 /// Semua sesi, terbaru di depan.
 pub fn semua_sesi(lok: &Lokasi) -> Vec<Sesi> {
     let mut v: Vec<Sesi> = isi_folder(&lok.sesi()).iter().filter(|f| nama(f).ends_with(".json")).filter_map(|f| {
-        let s = muat(f);
-        if s.is_none() {
-            eprintln!("{}: tidak bisa dibaca", f.display());
+        let mut s: Option<Sesi> = muat(f);
+        match &mut s {
+            Some(s) => terjemah::sesi(s),
+            None => eprintln!("{}: tidak bisa dibaca", f.display()),
         }
         s
     }).collect();

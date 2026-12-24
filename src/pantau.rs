@@ -106,14 +106,14 @@ fn selesai(lok: &Lokasi) {
     for s in &h.baru {
         println!("{}: {:?}", s.id, s.ringkas);
         let r = &s.ringkas;
-        let patah = r.patah.map_or(String::new(), |p| format!(", patah {}", crate::banding::persen(p)));
-        kabari("Sesi GTA tercatat", &format!("{} menit, {} fps{patah}", crate::banding::angka(r.menit, 0), crate::banding::angka(r.fps.unwrap_or(0.0), 1)));
+        let patah = r.patah.map_or(String::new(), |p| format!(", hitching {}", crate::banding::persen(p)));
+        kabari("GTA session recorded", &format!("{} min, {} fps{patah}", crate::banding::angka(r.menit, 0), crate::banding::angka(r.fps.unwrap_or(0.0), 1)));
     }
     for g in &h.gagal {
         eprintln!("gagal diolah: {g}");
     }
     if let Some(g) = h.gagal.last() {
-        kabari("Sesi GTA tidak bisa dibaca", g);
+        kabari("The GTA session could not be read", g);
     }
 }
 
@@ -151,10 +151,11 @@ pub fn pantau(lok: &Lokasi) -> io::Result<()> {
             continue;
         }
         let mut u = sensor.ukur(&game);
-        let mut masalah = vec![];
+        let (mut masalah, mut jendela) = (vec![], vec![]);
         if let Some(r) = rekam.as_mut().filter(|_| !game.is_empty()) {
             let a = r.log.ikuti(&lok.runs, sekarang());
             (u.fps, u.layar, u.jeda, u.menu) = (a.fps, a.layar, a.jeda, a.menu);
+            jendela = r.log.jendela(sekarang());
             r.simpan(&u);
             masalah = r.masalah(&u);
         }
@@ -162,7 +163,7 @@ pub fn pantau(lok: &Lokasi) -> io::Result<()> {
         if jejak.len() > JEJAK {
             jejak.pop_front();
         }
-        let live = Live { t: jiff::Timestamp::now().as_second(), main: !game.is_empty(), mulai: rekam.as_ref().map(|r| r.mulai), kini: u, jejak: jejak.iter().copied().collect(), masalah };
+        let live = Live { t: jiff::Timestamp::now().as_second(), main: !game.is_empty(), mulai: rekam.as_ref().map(|r| r.mulai), kini: u, jejak: jejak.iter().copied().collect(), jendela, masalah };
         if let Err(e) = simpan(&lok.live.join("live.json"), &live) {
             eprintln!("data live tidak tertulis: {e}");
         }

@@ -29,6 +29,8 @@ pub struct Sampel {
     pub swap_mb: f64,
     pub vram_mb: f64,
     pub gpu_persen: f64,
+    /// Suhu edge. Tidak ada di catatan sensor yang lama.
+    pub gpu_c: Option<f64>,
     pub hotspot_c: f64,
     pub gpu_w: f64,
     pub cpu_c: f64,
@@ -63,6 +65,7 @@ pub struct Ringkas {
     pub cpu: Option<f64>,
     pub cpu_maks: Option<f64>,
     pub hotspot_maks: Option<f64>,
+    pub edge_maks: Option<f64>,
     pub vram_maks: Option<f64>,
     pub ram_maks: Option<f64>,
     pub kipas: Option<f64>,
@@ -75,6 +78,9 @@ pub struct Kejadian {
     pub id: String,
     pub tingkat: Tingkat,
     pub teks: String,
+    /// Jam atau keterangan pendek, ditulis di bawah `teks`.
+    #[serde(default)]
+    pub rinci: String,
 }
 
 /// Sekumpulan jeda yang berdekatan, dan apa yang terukur pada saat yang sama.
@@ -165,6 +171,9 @@ pub struct Masalah {
     pub id: String,
     pub tingkat: Tingkat,
     pub teks: String,
+    /// Versi yang muat di satu baris strip.
+    #[serde(default)]
+    pub pendek: String,
     pub rinci: String,
     pub mulai: DateTime,
     pub akhir: DateTime,
@@ -183,6 +192,9 @@ pub struct Live {
     pub mulai: Option<i64>,
     pub kini: Ukuran,
     pub jejak: Vec<Jejak>,
+    /// Jeda terlama (ms) tiap 5 detik main, terlama di depan, paling banyak 5 menit. Menu tidak ikut.
+    #[serde(default)]
+    pub jendela: Vec<f64>,
     pub masalah: Vec<Masalah>,
 }
 
@@ -214,6 +226,27 @@ pub enum Mode {
     Ringkas,
 }
 
+/// Gambar PC yang dipakai di semua jendela.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PilihanPc {
+    #[default]
+    Ai,
+    Mb530p,
+}
+
+/// Bagian gambar yang diberi warna suhu.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Panas {
+    /// Hanya CPU atau GPU yang sedang panas.
+    #[default]
+    Auto,
+    Mati,
+    Pc,
+    Semua,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Catatan {
@@ -227,11 +260,13 @@ pub struct Pengguna {
     pub layar_otomatis: bool,
     pub mode: Mode,
     pub patokan: Option<String>,
+    pub pc: PilihanPc,
+    pub panas: Panas,
     pub catatan: BTreeMap<String, Catatan>,
 }
 
 impl Default for Pengguna {
     fn default() -> Self {
-        Self { layar_otomatis: true, mode: Mode::Penuh, patokan: None, catatan: BTreeMap::new() }
+        Self { layar_otomatis: true, mode: Mode::Penuh, patokan: None, pc: PilihanPc::Ai, panas: Panas::Auto, catatan: BTreeMap::new() }
     }
 }

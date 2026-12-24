@@ -3,7 +3,7 @@
 //! Yang ditulis adalah gejala yang terukur. Dua hal yang terjadi bersamaan disebut
 //! bersamaan, bukan penyebab.
 
-use crate::{dasar::{detik, jam, maks, median, sekarang}, model::*};
+use crate::{banding::angka, dasar::{detik, jam, maks, median, sekarang}, model::*, terjemah::kali};
 use jiff::{ToSpan, civil::DateTime};
 use regex_lite::Regex;
 use std::collections::VecDeque;
@@ -29,18 +29,20 @@ pub struct Pesan {
     pub id: &'static str,
     pub tingkat: Tingkat,
     pub teks: String,
+    /// Perangkatnya tersambung lagi tidak lama kemudian.
+    pub pulih: bool,
 }
 
 static KERNEL: LazyLock<Vec<(&str, Tingkat, &str, Regex)>> = LazyLock::new(|| {
     use Tingkat::*;
     [
-        ("lan", Merah, "LAN hang", r"NETDEV WATCHDOG.*transmit queue"),
+        ("lan", Merah, "LAN hung", r"NETDEV WATCHDOG.*transmit queue"),
         ("sata", Merah, "SATA reset", r"\bata\d+(\.\d+)?: (hard resetting link|exception Emask)"),
         ("disk", Merah, "Disk error", r"nvme\d.*(timeout|resetting|I/O error)|I/O error, dev "),
-        ("gpu", Merah, "Driver GPU reset", r"amdgpu.*(ring \S+ timeout|GPU reset|GPU hang|device lost)"),
-        ("hardware", Merah, "Error hardware (MCE)", r"\[Hardware Error\]"),
-        ("memori", Merah, "RAM habis, sistem mematikan proses", r"Out of memory: Killed process"),
-        ("usb", Kuning, "Perangkat USB putus", r"usb [\d.-]+: USB disconnect"),
+        ("gpu", Merah, "GPU driver reset", r"amdgpu.*(ring \S+ timeout|GPU reset|GPU hang|device lost)"),
+        ("hardware", Merah, "Hardware error (MCE)", r"\[Hardware Error\]"),
+        ("memori", Merah, "Out of memory, a process was closed", r"Out of memory: Killed process"),
+        ("usb", Kuning, "USB device disconnected", r"usb [\d.-]+: USB disconnect"),
     ]
     .into_iter()
     .map(|(a, b, c, p)| (a, b, c, Regex::new(p).expect("pola kernel")))
@@ -58,17 +60,17 @@ pub fn pesan_kernel<'a>(baris: impl IntoIterator<Item = &'a str>, tahun: i16) ->
     for (i, l) in baris.iter().enumerate() {
         let Some((id, tingkat, teks, _)) = KERNEL.iter().find(|k| k.3.is_match(l)) else { continue };
         let Some(t) = waktu_kernel(l, tahun) else { continue };
-        let mut teks = teks.to_string();
+        let (mut teks, mut pulih) = (teks.to_string(), false);
         if *id == "usb" {
             // Perangkat yang sama muncul lagi: sebut namanya.
             let port = l.split("usb ").nth(1).and_then(|s| s.split(':').next()).unwrap_or_default();
             let kunci = format!("usb {port}: Product: ");
             if let Some(n) = baris.iter().skip(i + 1).take(24).find_map(|x| x.split_once(&kunci)) {
                 let n = if n.1.trim() == "Wireless Controller" { "DualSense" } else { n.1.trim() };
-                teks = format!("{n} putus lalu tersambung lagi");
+                (teks, pulih) = (format!("{n} disconnected"), true);
             }
         }
-        hasil.push(Pesan { t, id, tingkat: *tingkat, teks });
+        hasil.push(Pesan { t, id, tingkat: *tingkat, teks, pulih });
     }
     hasil
 }
@@ -84,7 +86,7 @@ fn unik(kern: &[Pesan]) -> Vec<&str> {
 }
 
 pub fn gb(mb: f64) -> String {
-    format!("{:.1} GB", mb / 1024.0).replace('.', ",")
+    format!("{} GB", angka(mb / 1024.0, 1))
 }
 
 // ---------- sesudah main ----------
@@ -95,34 +97,39 @@ pub fn rangkum(sensor: &[Sampel], kern: &[Pesan]) -> Vec<Kejadian> {
     for teks in unik(kern) {
         let e: Vec<_> = kern.iter().filter(|x| x.teks == teks).collect();
         let (a, b) = (jam(e[0].t), jam(e[e.len() - 1].t));
-        let kapan = if a == b { a } else { format!("{a}–{b}") };
-        hasil.push(Kejadian { id: e[0].id.into(), tingkat: e[0].tingkat, teks: format!("{teks} {} kali, {kapan}", e.len()) });
+        let kapan = if a == b { a } else { format!("{a} to {b}") };
+        let judul = match teks.strip_suffix(" disconnected") {
+            Some(n) if e.len() > 1 => format!("{n} dropped{}", kali(e.len())),
+            Some(n) if e[0].pulih => format!("{n} dropped, reconnected"),
+            _ => teks.to_string() + &kali(e.len()),
+        };
+        hasil.push(Kejadian { id: e[0].id.into(), tingkat: e[0].tingkat, teks: judul, rinci: kapan });
     }
     if sensor.is_empty() {
         return hasil;
     }
-    let mut tambah = |id: &str, tingkat, teks| hasil.push(Kejadian { id: id.into(), tingkat, teks });
+    let mut tambah = |id: &str, tingkat, teks: String, rinci: String| hasil.push(Kejadian { id: id.into(), tingkat, teks, rinci });
     let cpu: Vec<f64> = sensor.iter().map(|r| r.cpu_c).filter(|c| *c > 0.0).collect();
     let cpu_maks = maks(cpu.iter().copied()).unwrap_or(0.0);
     if cpu_maks >= CPU_PANAS {
         let turun = sensor.iter().any(clock_turun);
         let panas = 100.0 * cpu.iter().filter(|c| **c >= CPU_PANAS).count() as f64 / cpu.len() as f64;
-        let ekor = if turun { "clock sempat turun" } else { "clock tetap normal" };
-        tambah("cpu", if turun { Tingkat::Merah } else { Tingkat::Kuning }, format!("CPU sampai {cpu_maks:.0} °C, {panas:.0}% waktu di {CPU_PANAS:.0} °C ke atas, {ekor}"));
+        let ekor = if turun { "dropped" } else { "normal" };
+        tambah("cpu", if turun { Tingkat::Merah } else { Tingkat::Kuning }, format!("CPU reached {cpu_maks:.0} °C, clock {ekor}"), format!("{panas:.0}% of play over {CPU_PANAS:.0} °C"));
     }
     if let Some(naik) = ram_naik(sensor.iter().map(|r| (r.t, r.ram_game_mb))) {
-        tambah("ram", Tingkat::Merah, format!("RAM game naik {} dalam {RAM_MENIT} menit, kemungkinan bocor", gb(naik)));
+        tambah("ram", Tingkat::Merah, format!("Game RAM grew {} in {RAM_MENIT} minutes", gb(naik)), "May be a leak".into());
     }
     if sensor.iter().filter(|r| r.swap_masuk > 5.0).count() >= 3 {
-        tambah("swap", Tingkat::Merah, "Sistem sempat memakai swap terus-menerus".into());
+        tambah("swap", Tingkat::Merah, "The system kept using swap".into(), String::new());
     }
     let vram = maks(sensor.iter().map(|r| r.vram_mb)).unwrap_or(0.0);
     if vram >= VRAM_PENUH * VRAM_TOTAL_MB {
-        tambah("vram", Tingkat::Kuning, format!("VRAM sampai {}, hampir penuh", gb(vram)));
+        tambah("vram", Tingkat::Kuning, format!("VRAM reached {}, almost full", gb(vram)), String::new());
     }
     let hotspot = maks(sensor.iter().map(|r| r.hotspot_c)).unwrap_or(0.0);
     if hotspot >= HOTSPOT {
-        tambah("hotspot", Tingkat::Merah, format!("GPU hotspot sampai {hotspot:.0} °C"));
+        tambah("hotspot", Tingkat::Merah, format!("GPU hotspot reached {hotspot:.0} °C"), String::new());
     }
     hasil
 }
@@ -172,13 +179,12 @@ pub fn momen_patah(potongan: &[Potong], sensor: &[Sampel], kern: &[Pesan], awal:
         let dalam = |t: DateTime| t >= k.mulai - 10.seconds() && t <= k.selesai + 5.seconds();
         let sen: Vec<_> = sensor.iter().filter(|r| dalam(r.t)).collect();
         let mut tanda: Vec<String> = unik(kern).into_iter()
-            .map(|teks| (teks, kern.iter().filter(|e| e.teks == teks && dalam(e.t)).count()))
-            .filter(|x| x.1 > 0).map(|(teks, n)| format!("{teks} {n} kali")).collect();
-        if sen.iter().any(|r| r.io_tunggu >= IO_TUNGGU) { tanda.push("disk sibuk".into()); }
-        if sen.iter().any(|r| r.swap_masuk > 5.0) { tanda.push("swap terpakai".into()); }
-        if sen.iter().any(|r| clock_turun(r)) { tanda.push("clock CPU turun karena panas".into()); }
+            .filter(|teks| kern.iter().any(|e| e.teks == *teks && dalam(e.t))).map(Into::into).collect();
+        if sen.iter().any(|r| r.io_tunggu >= IO_TUNGGU) { tanda.push("disk busy".into()); }
+        if sen.iter().any(|r| r.swap_masuk > 5.0) { tanda.push("swap in use".into()); }
+        if sen.iter().any(|r| clock_turun(r)) { tanda.push("CPU clock drop from heat".into()); }
         if k.fps < FPS_TURUN * biasa && median(&sen.iter().map(|r| r.gpu_persen).collect::<Vec<_>>()).is_some_and(|g| g >= 95.0) {
-            tanda.push("adegan berat, GPU penuh".into());
+            tanda.push("heavy scene, GPU full".into());
         }
         Momen { mulai: menit(k.mulai), selesai: menit(k.selesai), jam: jam(k.mulai), jeda: k.jeda, kali: k.kali, fps: k.fps, tanda, sensor: !sen.is_empty() }
     }).collect()
@@ -227,65 +233,72 @@ impl Pengawas {
         if self.ram.last().is_none_or(|r| detik(kini, r.0) >= 60.0) {
             self.ram.push((kini, u.ram_game_mb));
         }
-        let mut aktif: Vec<(&str, Tingkat, String, String)> = vec![];
-        let mut tanda = |id, tingkat, teks: &str, rinci: String| aktif.push((id, tingkat, teks.into(), rinci));
-        let ghz = format!("{:.1} GHz", u.cpu_mhz / 1000.0).replace('.', ",");
+        let mut aktif: Vec<(&str, Tingkat, [String; 2], String)> = vec![];
+        let mut tanda = |id, tingkat, teks: &str, pendek: &str, rinci: String| aktif.push((id, tingkat, [teks.into(), pendek.into()], rinci));
+        let ghz = format!("{:.1} GHz", u.cpu_mhz / 1000.0);
         let cpu = self.rata(|x| x.cpu_c);
         if cpu >= CPU_BATAS - 1.0 && self.rata(|x| x.cpu_mhz) < CPU_MHZ_TURUN {
-            tanda("cpu", Merah, "CPU kepanasan, clock turun", format!("{cpu:.0} °C, {ghz}"));
+            tanda("cpu", Merah, "CPU is too hot, clock dropping", "CPU too hot, clock drops", format!("{cpu:.0} °C, {ghz}"));
         } else if cpu >= CPU_BATAS - 0.5 {
-            tanda("cpu", Merah, "CPU di batas suhu", format!("{cpu:.0} °C, clock masih {ghz}"));
+            tanda("cpu", Merah, "CPU is at its heat limit", "CPU at its limit", format!("{cpu:.0} °C, clock still {ghz}"));
         } else if cpu >= CPU_PANAS {
-            tanda("cpu", Kuning, "CPU panas", format!("{cpu:.0} °C, clock masih {ghz}"));
+            tanda("cpu", Kuning, "CPU is running hot", "CPU is hot", format!("{cpu:.0} °C, clock still {ghz}"));
         }
         if self.rata(|x| x.hotspot_c) >= HOTSPOT {
-            tanda("hotspot", Merah, "GPU hampir di batas suhu", format!("hotspot {:.0} °C", u.hotspot_c));
+            tanda("hotspot", Merah, "GPU is near its heat limit", "GPU near its limit", format!("hotspot {:.0} °C", u.hotspot_c));
         }
         if u.vram_total_mb > 0.0 && self.rata(|x| x.vram_mb) >= VRAM_PENUH * u.vram_total_mb {
-            tanda("vram", Kuning, "VRAM hampir penuh", gb(u.vram_mb));
+            tanda("vram", Kuning, "VRAM is almost full", "VRAM almost full", gb(u.vram_mb));
         }
         let ram_puncak = maks(self.ram.iter().map(|r| r.1)).unwrap_or(0.0);
         if let Some(naik) = ram_naik(self.ram.iter().copied()).filter(|_| u.ram_game_mb >= ram_puncak - 512.0) {
-            tanda("ram", Merah, "RAM game naik terus", format!("naik {} dalam {RAM_MENIT} menit, kemungkinan bocor", gb(naik)));
+            tanda("ram", Merah, "Game RAM keeps growing", "Game RAM growing", format!("up {} in {RAM_MENIT} min, may be a leak", gb(naik)));
         }
         if u.ram_bebas_mb < 2048.0 {
-            tanda("ram_habis", Merah, "RAM hampir habis", format!("sisa {}", gb(u.ram_bebas_mb)));
+            tanda("ram_habis", Merah, "RAM is almost full", "RAM almost full", format!("{} left", gb(u.ram_bebas_mb)));
         }
         if self.rata(|x| x.swap_masuk) > 5.0 {
-            tanda("swap", Merah, "Sistem memakai swap", "game bisa tersendat".into());
+            tanda("swap", Merah, "The system is using swap", "Using swap", "the game may stutter".into());
         }
         let jeda = u.jeda.unwrap_or(0.0);
         if u.io_tunggu >= IO_TUNGGU && jeda > 50.0 {
-            tanda("io", Kuning, "Disk sibuk saat gambar patah", format!("{:.0}% waktu menunggu disk", u.io_tunggu));
+            tanda("io", Kuning, "Disk busy during a hitch", "Disk busy, hitching", format!("{:.0}% of the time waiting", u.io_tunggu));
         }
         if u.nvme_c >= NVME_PANAS {
-            tanda("nvme", Kuning, "SSD NVMe panas", format!("{:.0} °C", u.nvme_c));
+            tanda("nvme", Kuning, "The GTA SSD is hot", "GTA SSD is hot", format!("{:.0} °C", u.nvme_c));
         }
         if let Some(d) = u.disk.iter().find(|d| d.isi == "CachyOS" && d.sisa_gb.is_some_and(|s| s < 5.0)) {
-            tanda("ruang", Kuning, "Ruang disk hampir habis", format!("sisa {:.0} GB di {}", d.sisa_gb.unwrap_or(0.0), d.nama));
+            tanda("ruang", Kuning, "Disk space is almost out", "Disk almost full", format!("{:.0} GB left on {}", d.sisa_gb.unwrap_or(0.0), d.nama));
         }
         if jeda > 50.0 {
-            tanda("patah", if jeda > 100.0 { Merah } else { Kuning }, "Gambar patah", format!("jeda {jeda:.0} ms"));
+            tanda("patah", if jeda > 100.0 { Merah } else { Kuning }, "Hitching", &format!("Hitching, {jeda:.0} ms gap"), format!("{jeda:.0} ms gap"));
         }
         // 300 angka = 10 menit, supaya "biasanya" tidak ditentukan oleh awal sesi saja.
         if let (Some(f), Some(biasa)) = (u.fps, median(&self.fps).filter(|_| self.fps.len() >= 300)) {
             let gpu = self.rata(|x| x.gpu_persen);
             if f < FPS_TURUN * biasa && gpu >= 95.0 {
-                tanda("berat", Kuning, "Adegan berat, GPU penuh", format!("{f:.0} fps, biasanya {biasa:.0}"));
+                tanda("berat", Kuning, "Heavy scene, GPU is full", "Heavy scene, GPU full", format!("{f:.0} fps, usually {biasa:.0}"));
             } else if f < FPS_TURUN * biasa && gpu < 80.0 {
-                tanda("berat", Kuning, "FPS turun tapi GPU santai", "kemungkinan CPU atau loading data".into());
+                tanda("berat", Kuning, "Fps is down, GPU is not busy", "Fps down, GPU not busy", "could be the CPU or loading".into());
             }
         }
         if !u.menu && detik(kini, self.fps_akhir) > 300.0 {
-            tanda("log", Kuning, "Angka fps tidak muncul", "format log PengVIn mungkin berubah".into());
+            tanda("log", Kuning, "No fps readings", "No fps readings", "the log format may have changed".into());
         }
         for (id, tingkat, teks, rinci) in aktif {
             self.catat(id.into(), kini, tingkat, teks, rinci, false);
         }
         for e in kernel {
-            if detik(e.t, self.mulai) >= -5.0 && !self.kernel_lihat.contains(&(e.t, e.id)) {
+            if detik(e.t, self.mulai) < -5.0 {
+                continue;
+            }
+            let (id, rinci) = (format!("kernel-{}", e.id), if e.pulih { "back on its own" } else { "" });
+            if !self.kernel_lihat.contains(&(e.t, e.id)) {
                 self.kernel_lihat.push((e.t, e.id));
-                self.catat(format!("kernel-{}", e.id), e.t, e.tingkat, e.teks.clone(), String::new(), true);
+                self.catat(id, e.t, e.tingkat, [e.teks.clone(), e.teks.clone()], rinci.into(), true);
+            } else if let Some(d) = self.daftar.iter_mut().find(|d| e.pulih && d.id == id && d.akhir == e.t) {
+                // Baru ketahuan nama perangkatnya, dan bahwa ia tersambung lagi.
+                (d.teks, d.pendek, d.rinci) = (e.teks.clone(), e.teks.clone(), rinci.into());
             }
         }
         self.daftar.sort_by_key(|d| std::cmp::Reverse(d.akhir));
@@ -297,15 +310,15 @@ impl Pengawas {
     }
 
     /// Masalah yang sama dalam 2 menit dihitung satu kejadian yang berulang.
-    fn catat(&mut self, id: String, t: DateTime, tingkat: Tingkat, teks: String, rinci: String, kernel: bool) {
+    fn catat(&mut self, id: String, t: DateTime, tingkat: Tingkat, [teks, pendek]: [String; 2], rinci: String, kernel: bool) {
         match self.daftar.iter_mut().find(|d| d.id == id && detik(t, d.akhir) <= 120.0) {
             Some(d) => {
                 d.kali += u32::from(kernel || detik(t, d.akhir) > 6.0);
                 d.tingkat = if id == "patah" { d.tingkat.max(tingkat) } else { tingkat };
-                (d.teks, d.rinci) = (teks, rinci);
+                (d.teks, d.pendek, d.rinci) = (teks, pendek, rinci);
                 d.akhir = d.akhir.max(t);
             }
-            None => self.daftar.push(Masalah { id, tingkat, teks, rinci, mulai: t, akhir: t, kali: 1, aktif: true }),
+            None => self.daftar.push(Masalah { id, tingkat, teks, pendek, rinci, mulai: t, akhir: t, kali: 1, aktif: true }),
         }
     }
 }
@@ -335,7 +348,8 @@ mod uji {
                    Dec 23 15:41:00 toby kernel: MCE: In-kernel MCE decoding enabled.";
         let e = pesan_kernel(log.lines(), 2026);
         assert_eq!(e.iter().map(|e| e.id).collect::<Vec<_>>(), ["lan", "usb", "sata"]);
-        assert_eq!(e[1].teks, "DualSense putus lalu tersambung lagi");
+        assert_eq!(e[1].teks, "DualSense disconnected");
+        assert!(e[1].pulih && !e[0].pulih);
         assert_eq!(e[0].t, date(2026, 12, 23).at(15, 10, 26, 0));
     }
 
@@ -347,9 +361,9 @@ mod uji {
     #[test]
     fn panas_dan_clock_turun_dibedakan() {
         let panas = jalankan(10, |_| Ukuran { cpu_c: 95.0, ..sehat() }, &[]);
-        assert_eq!((panas[0].teks.as_str(), panas[0].tingkat), ("CPU di batas suhu", Tingkat::Merah));
+        assert_eq!((panas[0].teks.as_str(), panas[0].tingkat), ("CPU is at its heat limit", Tingkat::Merah));
         let turun = jalankan(10, |_| Ukuran { cpu_c: 95.0, cpu_mhz: 3800.0, ..sehat() }, &[]);
-        assert_eq!(turun[0].teks, "CPU kepanasan, clock turun");
+        assert_eq!(turun[0].teks, "CPU is too hot, clock dropping");
     }
 
     #[test]
@@ -362,8 +376,18 @@ mod uji {
 
     #[test]
     fn lan_hang_berulang_jadi_satu_baris() {
-        let kern: Vec<_> = (0..5).map(|i| Pesan { t: t0() + (i * 7).seconds(), id: "lan", tingkat: Tingkat::Merah, teks: "LAN hang".into() }).collect();
+        let kern: Vec<_> = (0..5).map(|i| Pesan { t: t0() + (i * 7).seconds(), id: "lan", tingkat: Tingkat::Merah, teks: "LAN hung".into(), pulih: false }).collect();
         let m = jalankan(20, |_| sehat(), &kern);
         assert_eq!((m.len(), m[0].kali), (1, 5));
+    }
+
+    #[test]
+    fn usb_yang_tersambung_lagi_diberi_nama() {
+        let e = |teks: &str, pulih| [Pesan { t: t0(), id: "usb", tingkat: Tingkat::Kuning, teks: teks.into(), pulih }];
+        let mut p = Pengawas::mulai(t0());
+        p.periksa(t0(), &sehat(), &e("USB device disconnected", false));
+        let m = p.periksa(t0() + 2.seconds(), &sehat(), &e("DualSense disconnected", true));
+        assert_eq!((m.len(), m[0].kali, m[0].teks.as_str(), m[0].rinci.as_str()), (1, 1, "DualSense disconnected", "back on its own"));
+        assert_eq!(rangkum(&[], &e("DualSense disconnected", true))[0].teks, "DualSense dropped, reconnected");
     }
 }
