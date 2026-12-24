@@ -1,39 +1,44 @@
 //! Monitor kedua: "penuh" menutupi seluruh layar, "ringkas" jadi strip di pinggir dan jendela
 //! lain (misalnya chat) menyesuaikan di sebelahnya.
 
-use crate::{hasil::{self, Bentuk}, monitor::Monitor, widget::*};
-use catatan_gta::{banding::{angka, pembanding, tanggal}, dasar::Lokasi, model::*, pantau::TANDA_DILIHAT, simpanan::{muat, pengguna, semua_sesi, ubah_pengguna}};
-use gtk::{Application, ApplicationWindow, Box as Kotak, Label, gdk, glib, prelude::*};
+use crate::{foto, gaya::*, hasil::{self, Bentuk}, monitor::{Aksi, Monitor}, papan::*, strip::{LEBAR, Strip, TINGGI}};
+use catatan_gta::{banding::pembanding, dasar::{Lokasi, jam}, heat::Pc, keadaan::{self, Tampil}, model::*, pantau::TANDA_DILIHAT, simpanan::{muat, pengguna, semua_sesi, ubah_pengguna}};
+use gtk::{Application, ApplicationWindow, Box as Kotak, Button, gdk, glib, prelude::*};
 use std::{cell::RefCell, fs, rc::Rc, time::Duration};
 
-const LEBAR_RINGKAS: i32 = 420;
-
-#[derive(Clone, PartialEq)]
-enum Tampil {
-    Belum,
-    Monitor,
-    Pesan(String),
-    Hasil(String),
+enum Isi {
+    Penuh(Monitor),
+    Strip(Strip),
 }
 
 struct Layar {
+    diri: std::rc::Weak<Layar>,
+    app: Application,
     lok: Rc<Lokasi>,
     mode: Mode,
-    judul: Label,
-    ket: Label,
-    jam: Label,
-    isi: Kotak,
-    ganti: gtk::Button,
-    monitor: Monitor,
-    tampil: RefCell<Tampil>,
-    /// Pemakai memilih melihat monitor walau hasil sesi tersedia.
-    pilih_monitor: RefCell<bool>,
+    monitor: gdk::Monitor,
+    jendela: ApplicationWindow,
+    akar: Papan,
+    /// Isi layar, di bawah jam dan tombol.
+    wadah: Kotak,
+    jam: Tulisan,
+    tombol: Kotak,
+    kembali: Button,
+    panas: Button,
+    isi: RefCell<Option<(Pc, Isi)>>,
+    hasil: RefCell<Option<String>>,
+    /// Sesi yang dibuka sendiri dari monitor, dan hasil yang sudah ditutup.
+    buka: RefCell<Option<String>>,
+    tutup: RefCell<Option<String>>,
+    terakhir: RefCell<Option<Sesi>>,
+    lalu: RefCell<Option<(Tampil, [Option<Vec<u8>>; 3])>>,
 }
 
 /// Layar yang bukan layar game: yang paling kecil kalau ada lebih dari satu.
 fn layar_kedua() -> Option<gdk::Monitor> {
     let v: Vec<gdk::Monitor> = gdk::Display::default()?.monitors().iter::<gdk::Monitor>().filter_map(Result::ok).collect();
-    if v.len() < 2 {
+    // Untuk memeriksa tampilan, satu monitor sudah cukup.
+    if v.len() < 2 && !cfg!(feature = "foto") {
         return None;
     }
     v.into_iter().min_by_key(|m| m.geometry().width() * m.geometry().height())
@@ -52,82 +57,65 @@ pub fn buka(app: &Application, lok: &Rc<Lokasi>) {
 }
 
 fn jendela(app: &Application, lok: &Rc<Lokasi>, m: &gdk::Monitor, mode: Mode) {
-    let w = ApplicationWindow::builder().application(app).title("Catatan GTA, layar kedua").build();
+    let w = ApplicationWindow::builder().application(app).title("Catatan GTA, second monitor").build();
     let ringkas = mode == Mode::Ringkas;
-    let kepala = baris(if ringkas { 6 } else { 10 });
-    let (judul, ket, jam) = (teks("", &["judul"]), teks("", &["redup"]), teks("", &["redup"]));
-    ket.set_hexpand(true);
-    ket.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    for l in [&judul, &ket, &jam] {
-        kepala.append(l);
-    }
-    jam.set_margin_end(if ringkas { 4 } else { 14 });
-    let ganti = tombol("", || {});
-    ganti.set_visible(false);
-    let ukuran = if ringkas { 16 } else { 24 };
-    let perbesar = {
-        let (app, lok, m, w) = (app.clone(), lok.clone(), m.clone(), w.clone());
-        let (ikon, ket) = if ringkas { ("view-fullscreen-symbolic", "Layar penuh") } else { ("window-restore-symbolic", "Ringkas") };
-        tombol_ikon(ikon, ket, ukuran, move || {
-            let baru = if ringkas { Mode::Penuh } else { Mode::Ringkas };
-            ubah_pengguna(&lok, |p| p.mode = baru);
-            jendela(&app, &lok, &m, baru);
-            w.destroy();
-        })
-    };
-    if !ringkas {
-        kepala.append(&ganti);
-    }
-    kepala.append(&perbesar);
-    if !ringkas {
-        let w = w.clone();
-        kepala.append(&tombol_ikon("window-minimize-symbolic", "Kecilkan", ukuran, move || w.minimize()));
-    }
-    let app2 = app.clone();
-    kepala.append(&tombol_ikon("window-close-symbolic", "Tutup", ukuran, move || app2.quit()));
+    let akar = if ringkas { Papan::baru(LEBAR, TINGGI, false) } else { Papan::baru(1920., 1080., true) };
+    let wadah = Kotak::builder().build();
+    akar.taruh(&wadah, if ringkas { kotak(0., 0., LEBAR, TINGGI) } else { kotak(0., 0., 1920., 1080.) });
+    let jam = akar.tulis(di(1596., 25.5), if ringkas { biasa(17., REDUP) } else { tebal(26., TERANG) }, "");
 
-    let isi = kolom(0);
-    isi.set_vexpand(true);
-    let akar = kolom(if ringkas { 10 } else { 16 });
-    akar.add_css_class(if ringkas { "ringkas" } else { "penuh" });
-    tepi(&akar, if ringkas { 12 } else { 20 }, if ringkas { 16 } else { 28 });
-    akar.append(&kepala);
-    if ringkas {
-        akar.append(&ganti);
-    }
-    akar.append(&gtk::ScrolledWindow::builder().child(&isi).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build());
-    w.set_child(Some(&akar));
-
-    let l = Rc::new(Layar { lok: lok.clone(), mode, judul, ket, jam, isi, ganti, monitor: Monitor::baru(mode), tampil: RefCell::new(Tampil::Belum), pilih_monitor: RefCell::new(false) });
-    let l2 = l.clone();
-    l.ganti.connect_clicked(move |_| {
-        l2.pilih_monitor.replace_with(|x| !*x);
-        l2.perbarui();
+    let l = Rc::new_cyclic(|lemah: &std::rc::Weak<Layar>| {
+        let aksi = |f: fn(&Rc<Layar>)| { let l = lemah.clone(); move || if let Some(l) = l.upgrade() { f(&l) } };
+        let ukuran = if ringkas { 22 } else { 24 };
+        let tombol = Kotak::builder().spacing(4).build();
+        let kembali = tombol_ikon("monitor", "Back to monitor", ukuran, aksi(Layar::ke_monitor));
+        let panas = tombol_ikon("thermostat", "Heat view", ukuran, aksi(|l| {
+            let menyala = matches!(pengguna(&l.lok).panas, Panas::Pc | Panas::Semua);
+            l.pilih_panas(if menyala { Panas::Auto } else { Panas::Semua });
+        }));
+        let (ikon, ket) = if ringkas { ("full-screen", "Full screen") } else { ("strip-view", "Strip view") };
+        for b in [&kembali, &panas, &tombol_ikon(ikon, ket, ukuran, aksi(Layar::ganti_mode)), &tombol_ikon("minimise", "Minimise", ukuran, aksi(Layar::kecilkan)), &tombol_ikon("close", "Close", ukuran, aksi(|l| l.app.quit()))] {
+            tombol.append(b);
+        }
+        akar.taruh(&tombol, di(0., 0.));
+        Layar {
+            diri: lemah.clone(), app: app.clone(), lok: lok.clone(), mode, monitor: m.clone(), jendela: w.clone(), akar, wadah, jam, tombol, kembali, panas,
+            isi: RefCell::default(), hasil: RefCell::default(), buka: RefCell::default(), tutup: RefCell::default(), terakhir: RefCell::default(), lalu: RefCell::default(),
+        }
     });
+    if ringkas {
+        w.set_child(Some(&gtk::ScrolledWindow::builder().child(&l.akar.akar).hscrollbar_policy(gtk::PolicyType::Never).build()));
+    } else {
+        w.set_child(Some(&l.akar.akar));
+    }
     l.perbarui();
-    let (lemah, app, lok, layar) = (w.downgrade(), app.clone(), lok.clone(), m.clone());
+    let l2 = l.clone();
     glib::timeout_add_local(Duration::from_secs(1), move || {
-        let Some(w) = lemah.upgrade().filter(|w| w.application().is_some()) else { return glib::ControlFlow::Break };
-        let tadi = l.hasil_tampil();
-        l.perbarui();
-        // Jendela Wayland tidak bisa membuka diri setelah dikecilkan, jadi diganti yang baru saat hasil keluar.
-        if w.is_suspended() && l.hasil_tampil().is_some_and(|h| Some(h) != tadi) {
-            jendela(&app, &lok, &layar, mode);
-            w.destroy();
+        if l2.jendela.application().is_none() {
+            return glib::ControlFlow::Break;
+        }
+        let tadi = l2.hasil.borrow().clone();
+        l2.perbarui();
+        let baru = l2.hasil.borrow().is_some() && *l2.hasil.borrow() != tadi;
+        if baru && !l2.jendela.is_visible() {
+            // Strip dikecilkan dengan disembunyikan.
+            l2.jendela.set_visible(true);
+        } else if baru && l2.jendela.is_suspended() {
+            // Jendela Wayland tidak bisa membuka diri setelah dikecilkan, jadi diganti yang baru.
+            l2.ganti_jendela(l2.mode);
             return glib::ControlFlow::Break;
         }
         glib::ControlFlow::Continue
     });
 
     if ringkas {
-        w.set_default_size(LEBAR_RINGKAS, 900);
+        w.set_default_size(LEBAR as i32, TINGGI as i32);
         #[cfg(feature = "panel")]
         jadi_panel(&w, m);
-        w.present();
     } else {
         w.fullscreen_on_monitor(m);
-        w.present();
     }
+    w.present();
 }
 
 /// Tempel di pinggir kiri seperti panel, dan tidak pernah menerima keyboard.
@@ -145,76 +133,151 @@ fn jadi_panel(w: &ApplicationWindow, m: &gdk::Monitor) {
     for e in [Edge::Left, Edge::Top, Edge::Bottom] {
         w.set_anchor(e, true);
     }
-    w.set_exclusive_zone(LEBAR_RINGKAS);
+    w.set_exclusive_zone(LEBAR as i32);
 }
 
 impl Layar {
-    fn kepala(&self, judul: &str, ket: &str) {
-        atur(&self.judul, judul);
-        atur(&self.ket, ket);
+    fn ganti_jendela(&self, mode: Mode) {
+        jendela(&self.app, &self.lok, &self.monitor, mode);
+        self.jendela.destroy();
     }
 
-    fn hasil_tampil(&self) -> Option<String> {
-        if let Tampil::Hasil(id) = &*self.tampil.borrow() { Some(id.clone()) } else { None }
+    fn ganti_mode(self: &Rc<Self>) {
+        let baru = if self.mode == Mode::Ringkas { Mode::Penuh } else { Mode::Ringkas };
+        ubah_pengguna(&self.lok, |p| p.mode = baru);
+        self.ganti_jendela(baru);
+    }
+
+    fn kecilkan(self: &Rc<Self>) {
+        // Panel layer-shell tidak bisa dikecilkan seperti jendela biasa.
+        if self.mode == Mode::Ringkas { self.jendela.set_visible(false) } else { self.jendela.minimize() }
+    }
+
+    fn ke_monitor(self: &Rc<Self>) {
+        self.buka.replace(None);
+        let s: Status = muat(&self.lok.live.join("status.json")).unwrap_or_default();
+        self.tutup.replace(s.hasil);
+        self.segera();
+    }
+
+    fn pilih_panas(&self, panas: Panas) {
+        if pengguna(&self.lok).panas != panas {
+            ubah_pengguna(&self.lok, |p| p.panas = panas);
+            self.segera();
+        }
+    }
+
+    /// Perbarui sekarang, walau data dari pencatat belum berubah.
+    fn segera(&self) {
+        self.lalu.replace(None);
+        self.perbarui();
     }
 
     fn perbarui(&self) {
-        // Beri tahu pencatat bahwa ada yang melihat, supaya data live diisi walau game tidak jalan.
-        let _ = fs::write(self.lok.live.join(TANDA_DILIHAT), "");
-        self.jam.set_text(&jiff::ZonedDateTime::now().strftime("%H:%M").to_string());
-        let s: Status = muat(&self.lok.live.join("status.json")).unwrap_or_default();
-        if s.keadaan != Keadaan::Selesai {
-            self.pilih_monitor.replace(false);
+        if self.jendela.is_visible() || self.lalu.borrow().is_none() {
+            // Beri tahu pencatat bahwa ada yang melihat, supaya data live diisi walau game tidak jalan.
+            let _ = fs::write(self.lok.live.join(TANDA_DILIHAT), "");
         }
-        let ada_hasil = s.keadaan == Keadaan::Selesai && (s.hasil.is_some() || s.gagal.is_some());
-        self.ganti.set_visible(ada_hasil);
-        self.ganti.set_label(if *self.pilih_monitor.borrow() { "Lihat hasil" } else { "Lihat monitor" });
-        let mau = match s {
-            Status { keadaan: Keadaan::Mengolah, .. } => Tampil::Pesan("Menghitung hasil sesi tadi.".into()),
-            _ if !ada_hasil || *self.pilih_monitor.borrow() => Tampil::Monitor,
-            Status { hasil: Some(id), .. } => Tampil::Hasil(id),
-            Status { gagal, .. } => Tampil::Pesan(format!("Sesi tadi nggak bisa dibaca.\n{}", gagal.unwrap_or_default())),
-        };
-        if mau == Tampil::Monitor {
-            self.isi_monitor();
-        }
-        if *self.tampil.borrow() == mau {
+        self.jam.isi(&jiff::ZonedDateTime::now().strftime("%H:%M").to_string());
+        let berkas = [self.lok.live.join("live.json"), self.lok.live.join("status.json"), self.lok.data.join("pengguna.json")].map(|f| fs::read(f).ok());
+        let live: Option<Live> = berkas[0].as_ref().and_then(|b| serde_json::from_slice(b).ok());
+        let s: Status = berkas[1].as_ref().and_then(|b| serde_json::from_slice(b).ok()).unwrap_or_default();
+        let tampil = keadaan::tampil(live.as_ref(), &s, jiff::Timestamp::now().as_second());
+        let baru = Some((tampil, berkas));
+        if *self.lalu.borrow() == baru {
             return;
         }
-        kosongkan(&self.isi);
-        match &mau {
-            Tampil::Belum => {}
-            Tampil::Monitor => self.isi.append(&self.monitor.akar),
-            Tampil::Pesan(p) => {
-                self.kepala("Catatan GTA", "");
-                self.isi.append(&paragraf(p, &["redup"]));
-            }
-            Tampil::Hasil(id) => {
-                let semua = semua_sesi(&self.lok);
-                let Some(s) = semua.iter().find(|s| s.id == *id) else { return };
-                self.kepala("Hasil main", &format!("{}, {} menit{}", tanggal(s.mulai), angka(s.ringkas.menit, 0), s.pemain.as_ref().map_or(String::new(), |p| format!(", save {p}"))));
-                let bentuk = if self.mode == Mode::Penuh { Bentuk::Penuh } else { Bentuk::Ringkas };
-                self.isi.append(&hasil::halaman(&self.lok, s, pembanding(&semua, s), bentuk));
-            }
+        let tadi = self.lalu.replace(baru).map(|l| l.0);
+        if s.keadaan == Keadaan::Mencatat {
+            // Main lagi: yang tadi dibuka atau ditutup sudah tidak berlaku.
+            self.tutup.replace(None);
+            self.buka.replace(None);
         }
-        self.tampil.replace(mau);
+        let selesai = s.keadaan == Keadaan::Selesai;
+        let otomatis = s.hasil.clone().filter(|h| selesai && Some(h) != self.tutup.borrow().as_ref());
+        let mau = self.buka.borrow().clone().or(otomatis);
+        if mau.is_some() && self.buka_hasil(mau.as_deref().unwrap_or_default()) {
+            return;
+        }
+        let p = pengguna(&self.lok);
+        if tampil == Tampil::TidakJalan && tadi != Some(tampil) {
+            self.terakhir.replace(semua_sesi(&self.lok).into_iter().next());
+        }
+        self.buka_monitor(foto::pc(&self.lok, &p), p.panas);
+        let gagal = s.gagal.filter(|_| selesai);
+        let tutup = fs::metadata(self.lok.live.join("status.json")).and_then(|m| m.modified()).ok().and_then(|t| jiff::Timestamp::try_from(t).ok())
+            .map_or(String::new(), |t| jam(jiff::tz::TimeZone::system().to_datetime(t)));
+        let (terakhir, isi) = (self.terakhir.borrow(), self.isi.borrow());
+        match isi.as_ref().map(|i| &i.1) {
+            Some(Isi::Penuh(m)) => m.perbarui(tampil, live.as_ref(), p.panas, terakhir.as_ref(), &tutup, gagal.as_deref()),
+            Some(Isi::Strip(m)) => m.perbarui(tampil, live.as_ref(), p.panas, terakhir.as_ref(), &tutup, gagal.as_deref()),
+            None => {}
+        }
     }
 
-    fn isi_monitor(&self) {
-        let Some(l) = muat::<Live>(&self.lok.live.join("live.json")) else {
-            self.kepala("Catatan GTA", "menunggu data dari pencatat");
-            return;
-        };
-        let umur = jiff::Timestamp::now().as_second() - l.t;
-        match l.mulai {
-            _ if umur > 15 => self.kepala("Data berhenti", "pencatat mungkin mati"),
-            Some(m) => {
-                let menit = (l.t - m) / 60;
-                let lama = if menit < 60 { format!("{menit} menit") } else { format!("{} jam {} menit", menit / 60, menit % 60) };
-                self.kepala("GTA VI", &lama);
-            }
-            None => self.kepala("GTA VI", "nggak jalan"),
+    fn ganti_isi(&self, w: &impl IsA<gtk::Widget>) {
+        while let Some(lama) = self.wadah.first_child() {
+            self.wadah.remove(&lama);
         }
-        self.monitor.perbarui(&l);
+        self.wadah.append(w);
+    }
+
+    /// Jam dan tombol, yang tempatnya sedikit berbeda di halaman hasil.
+    fn kepala(&self, hasil: bool, panas: bool) {
+        let ringkas = self.mode == Mode::Ringkas;
+        self.jam.label.set_visible(!hasil);
+        self.kembali.set_visible(hasil);
+        self.panas.set_visible(ringkas && !hasil);
+        if panas { self.panas.add_css_class("utama") } else { self.panas.remove_css_class("utama") }
+        let kanan = |x, y| Letak { jangkar: 1., ..di(x, y) };
+        self.akar.pindah(&self.tombol, if ringkas { kanan(416., 2.) } else if hasil { kanan(1880., 24.) } else { kanan(1884., 20.) });
+        if ringkas {
+            self.akar.pindah(&self.jam.label, di(168., 13.));
+        }
+    }
+
+    fn buka_monitor(&self, pc: Pc, panas: Panas) {
+        self.kepala(false, matches!(panas, Panas::Pc | Panas::Semua));
+        let ada = self.isi.borrow().as_ref().is_some_and(|i| i.0 == pc);
+        if ada && self.hasil.borrow().is_none() {
+            return;
+        }
+        if !ada {
+            let aksi = self.aksi();
+            let isi = if self.mode == Mode::Ringkas { Isi::Strip(Strip::baru(&self.lok, pc, &aksi)) } else { Isi::Penuh(Monitor::baru(&self.lok, pc, &aksi)) };
+            self.isi.replace(Some((pc, isi)));
+        }
+        self.hasil.replace(None);
+        match self.isi.borrow().as_ref().map(|i| &i.1) {
+            Some(Isi::Penuh(m)) => self.ganti_isi(&m.papan.akar),
+            Some(Isi::Strip(m)) => self.ganti_isi(&m.papan.akar),
+            None => {}
+        }
+    }
+
+    /// `false` kalau sesinya tidak ada.
+    fn buka_hasil(&self, id: &str) -> bool {
+        if self.hasil.borrow().as_deref() == Some(id) {
+            return true;
+        }
+        let semua = semua_sesi(&self.lok);
+        let Some(s) = semua.iter().find(|s| s.id == id) else { return false };
+        self.kepala(true, false);
+        let bentuk = if self.mode == Mode::Penuh { Bentuk::Penuh } else { Bentuk::Ringkas };
+        self.ganti_isi(&hasil::halaman(&self.lok, s, pembanding(&semua, s), bentuk));
+        self.hasil.replace(Some(id.into()));
+        true
+    }
+
+    fn aksi(&self) -> Aksi {
+        let (a, b) = (self.diri.clone(), self.diri.clone());
+        Aksi {
+            panas: Rc::new(move |p| if let Some(l) = a.upgrade() { l.pilih_panas(p) }),
+            lihat_terakhir: Rc::new(move || if let Some(l) = b.upgrade() {
+                let id = l.terakhir.borrow().as_ref().map(|s| s.id.clone());
+                l.buka.replace(id);
+                l.segera();
+            }),
+        }
     }
 }

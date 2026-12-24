@@ -1,0 +1,82 @@
+window { background: #0f1115; color: #ffffff; font-family: "Adwaita Sans", "Inter", "Noto Sans"; font-size: 15px; font-feature-settings: "tnum"; }
+.redup { color: #a3abb5; }
+.judul { font-weight: 700; }
+.merah { color: #ff8080; }
+.kuning { color: #ffc53d; }
+.hijau { color: #3ddc84; }
+
+/* Satu warna per komponen, dipakai di nama, garis, dan batangnya. */
+.w-fps { color: #3ddc84; }
+.w-fps-redup { color: #1c633b; }
+.w-cpu { color: #4da3ff; }
+.w-gpu { color: #ff6b57; }
+.w-ram { color: #b18cff; }
+.w-vram { color: #ff7ac0; }
+.w-ssd { color: #2fd0c8; }
+.w-lan { color: #ffc53d; }
+
+.kartu { background: #191c22; border-radius: 14px; }
+.kartu.awas { background: #332a14; }
+.kartu.bahaya { background: #42191b; }
+.soal { background: #22262d; border-radius: 9px; }
+.soal.awas { background: #3a2f14; }
+.soal.bahaya { background: #4a1c1f; }
+
+button, dropdown > button, entry, checkbutton { font-size: 14px; }
+button.datar, dropdown > button { background: #22262d; background-image: none; box-shadow: none; text-shadow: none; border: none; outline: none; border-radius: 9px; color: #ffffff; padding: 6px 14px; min-height: 0; }
+button.datar:hover, dropdown > button:hover { background: #2e333c; }
+button.datar:checked { background: #ffffff; color: #0f1115; }
+button:focus-visible, entry:focus-within, dropdown > button:focus-visible { outline: 2px solid #4da3ff; outline-offset: 1px; }
+entry { background: #22262d; background-image: none; border: none; outline: none; border-radius: 9px; color: #ffffff; padding: 7px 12px; box-shadow: none; }
+check { background: #2e333c; background-image: none; border: 1px solid #6d7682; box-shadow: none; border-radius: 5px; color: #0f1115; min-width: 15px; min-height: 15px; }
+check:checked { background: #ffffff; border-color: #ffffff; }
+popover > contents { background: #22262d; color: #ffffff; border-radius: 12px; }
+scrollbar { background: transparent; border: none; }
+scrollbar slider { background: #3a404a; border: none; border-radius: 4px; min-width: 6px; min-height: 40px; margin: 2px; }
+list, listview, scrolledwindow, viewport { background: transparent; }
+
+.samping { background: #14171b; }
+.samping list { padding: 0 10px 10px 10px; }
+.samping list > row { padding: 12px 14px; margin-bottom: 4px; border-radius: 11px; color: #ffffff; }
+.samping list > row:hover { background: #1b1f25; }
+.samping list > row:selected { background: #262b33; }
+
+.nama { font-weight: 700; }
+.nilai, .fps { font-weight: 800; }
+.satuan { color: #a3abb5; font-weight: 500; }
+
+/* Monitor kedua, dibaca dari posisi main. */
+.penuh { font-size: 22px; }
+.penuh .nama { font-size: 26px; }
+.penuh .fps { font-size: 150px; letter-spacing: -7px; margin-top: -26px; margin-bottom: -22px; }
+.penuh .hero { margin-top: -30px; }
+.penuh .nilai { font-size: 74px; letter-spacing: -3px; margin-top: -4px; margin-bottom: -8px; }
+.penuh .nilai.kecil { font-size: 50px; letter-spacing: -2px; margin-top: 0; margin-bottom: -2px; }
+.penuh .satuan { font-size: 31px; }
+.penuh .satuan.kecil { font-size: 25px; }
+.penuh .sedang { font-size: 46px; font-weight: 700; }
+.penuh .rinci { font-size: 21px; }
+.penuh .putusan { font-size: 50px; font-weight: 800; letter-spacing: -1px; }
+.penuh .kalimat { font-size: 25px; }
+.penuh button.datar { font-size: 19px; }
+
+.ringkas { font-size: 15px; }
+.ringkas .nama { font-size: 14px; }
+.ringkas .fps { font-size: 94px; letter-spacing: -4px; margin-top: -18px; margin-bottom: -14px; }
+.ringkas .hero { margin-top: -18px; }
+.ringkas .nilai { font-size: 38px; letter-spacing: -1px; margin-top: -3px; margin-bottom: -3px; }
+.ringkas .nilai.kecil { font-size: 30px; }
+.ringkas .satuan { font-size: 17px; }
+.ringkas .satuan.kecil { font-size: 15px; }
+.ringkas .sedang { font-size: 22px; font-weight: 700; }
+.ringkas .rinci { font-size: 13px; }
+.ringkas .putusan { font-size: 32px; font-weight: 800; }
+.ringkas .kalimat { font-size: 16px; }
+
+.utama { font-size: 14px; }
+.utama .nama { font-size: 14px; }
+.utama .nilai { font-size: 34px; letter-spacing: -1px; margin-top: -2px; margin-bottom: -2px; }
+.utama .satuan { font-size: 16px; }
+.utama .rinci { font-size: 13px; }
+.utama .putusan { font-size: 34px; font-weight: 800; }
+.utama .kalimat { font-size: 17px; }

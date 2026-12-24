@@ -237,7 +237,7 @@ impl HeatMap {
         let light = rgb.chunks_exact(3).map(|p| ((0.299 * p[0] as f32 + 0.587 * p[1] as f32 + 0.114 * p[2] as f32) / 255.).powf(0.62)).collect();
         let at = |i: usize, j: usize| (view.x + (i as f32 + 0.5) / width as f32 * view.w, view.y + (j as f32 + 0.5) / height as f32 * view.h);
 
-        let parts: [&dyn Fn(f32, f32) -> f32; 7] = [
+        let parts: [&(dyn Fn(f32, f32) -> f32 + Sync); 7] = [
             &|x, y| spread(cooler(x, y), 70.),
             &|x, y| spread(to_box(x, y, &s.card), 46.),
             &|x, y| {
@@ -249,7 +249,7 @@ impl HeatMap {
             &|x, y| spread(to_box(x, y, &s.ssd), 14.),
             &|x, y| spread(to_box(x, y, &s.lan), 16.),
         ];
-        let reach = parts.iter().map(|f| {
+        let one = |f: &(dyn Fn(f32, f32) -> f32 + Sync)| {
             let all: Vec<u16> = (0..width * height).map(|k| { let (x, y) = at(k % width, k / width); (f(x, y) * 65535.) as u16 }).collect();
             // Below 0.3% it is less than a quarter of a degree, so leave it out.
             let warm = |k: &usize| all[*k] > 200;
@@ -260,21 +260,44 @@ impl HeatMap {
             let (y0, y1, w) = (hit[0] / width, hit[hit.len() - 1] / width, x1 - x0 + 1);
             let weight = (y0..=y1).flat_map(|y| all[y * width + x0..][..w].iter().copied()).collect();
             Reach { x: x0, y: y0, w, weight }
-        }).collect();
-        let lift = if pc == Pc::Ai { vec![] } else {
+        };
+        let place = |k: usize| at(k % width, k / width);
+        let lift = || if pc == Pc::Ai { vec![] } else {
             (0..width * height).map(|k| {
-                let (x, y) = at(k % width, k / width);
+                let (x, y) = place(k);
                 [cooler(x, y), to_box(x, y, &s.card)].map(|d| (smoothstep(3., -3., d) * 255.) as u8)
             }).collect()
         };
-        let place = |k: usize| at(k % width, k / width);
-        let inside: Vec<u8> = (0..width * height).map(|k| { let (x, y) = place(k); (in_case(pc, x, y) * 255.).round() as u8 }).collect();
+        // Rows are independent, so each thread does a few of them.
+        let rows = |first: usize, rgb: &[u8]| {
+            let mut inside = Vec::with_capacity(rgb.len() / 3);
+            let mut seen = [(); 2].map(|_| Vec::with_capacity(rgb.len() / 3));
+            for (k, p) in rgb.chunks_exact(3).enumerate() {
+                let (x, y) = place(first * width + k);
+                let within = (in_case(pc, x, y) * 255.).round() as u8;
+                let both = photo(pc, [p[0], p[1], p[2]].map(|v| v as f32 / 255.), x, y, within as f32 / 255.);
+                inside.push(within);
+                for (to, c) in seen.iter_mut().zip(both) {
+                    to.push(c.map(|v| (v * 255.).clamp(0., 255.) as u8));
+                }
+            }
+            (inside, seen)
+        };
+        let band = height.div_ceil(4).max(1);
+        let (reach, lift, bands) = std::thread::scope(|t| {
+            let reach = parts.map(|f| t.spawn(|| one(f)));
+            let lift = t.spawn(lift);
+            let bands: Vec<_> = rgb.chunks(band * width * 3).enumerate().map(|(i, part)| { let rows = &rows; t.spawn(move || rows(i * band, part)) }).collect();
+            let done = "a heat map thread panicked";
+            (reach.map(|h| h.join().expect(done)), lift.join().expect(done), bands.into_iter().map(|h| h.join().expect(done)).collect::<Vec<_>>())
+        });
+        let reach = reach.into_iter().collect();
+        let mut inside = Vec::with_capacity(width * height);
         let mut seen = [(); 2].map(|_| Vec::with_capacity(width * height));
-        for (k, p) in rgb.chunks_exact(3).enumerate() {
-            let (x, y) = place(k);
-            let both = photo(pc, [p[0], p[1], p[2]].map(|v| v as f32 / 255.), x, y, inside[k] as f32 / 255.);
-            for (to, c) in seen.iter_mut().zip(both) {
-                to.push(c.map(|v| (v * 255.).clamp(0., 255.) as u8));
+        for (part, both) in bands {
+            inside.extend(part);
+            for (to, from) in seen.iter_mut().zip(both) {
+                to.extend(from);
             }
         }
         let part = (0..width * height).map(|k| {

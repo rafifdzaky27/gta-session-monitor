@@ -1,12 +1,17 @@
+mod foto;
+mod garis;
+mod gaya;
 mod grafik;
 mod hasil;
 mod layar;
 mod monitor;
+mod papan;
+mod strip;
 mod utama;
 mod widget;
 
 use catatan_gta::dasar::Lokasi;
-use gtk::{Application, CssProvider, gdk, glib, prelude::*};
+use gtk::{Application, gdk, glib, prelude::*};
 use std::{env, rc::Rc};
 
 const ID: &str = "local.catatan_gta";
@@ -25,10 +30,8 @@ fn main() -> glib::ExitCode {
     }
     let app = Application::builder().application_id(if kedua { format!("{ID}.layar") } else { ID.into() }).build();
     app.connect_startup(|_| {
-        let css = CssProvider::new();
-        css.load_from_string(include_str!("gaya.css"));
         if let Some(d) = gdk::Display::default() {
-            gtk::style_context_add_provider_for_display(&d, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+            gaya::pasang_css(&d);
         }
         if let Some(s) = gtk::Settings::default() {
             s.set_gtk_interface_color_scheme(gtk::InterfaceColorScheme::Dark);
@@ -46,19 +49,24 @@ fn main() -> glib::ExitCode {
 #[cfg(feature = "foto")]
 fn foto(app: &Application) {
     let Some(path) = env::var_os("CATATAN_GTA_FOTO") else { return };
-    // Opsional: tekan tombol tertentu dulu, dan pakai jendela setinggi sekian.
-    if let Some(w) = app.windows().into_iter().next() {
-        if let Some(t) = env::var("CATATAN_GTA_TINGGI").ok().and_then(|t| t.parse().ok()) {
-            w.set_default_size(1240, t);
-        }
-        if let Some(b) = env::var("CATATAN_GTA_TEKAN").ok().and_then(|t| cari_tombol(w.upcast_ref(), &t)) {
-            b.emit_clicked();
-        }
+    let angka = |nama: &str| env::var(nama).ok().and_then(|t| t.parse::<i32>().ok());
+    // Opsional: pakai jendela setinggi sekian, tekan tombol berurutan (dipisah "|"), dan tunggu lebih lama.
+    if let (Some(w), Some(t)) = (app.windows().first(), angka("CATATAN_GTA_TINGGI")) {
+        w.set_default_size(1240, t);
     }
-    let (app, mut coba) = (app.clone(), 0);
-    glib::timeout_add_local(std::time::Duration::from_millis(130), move || {
-        coba += 1;
-        let Some(w) = app.windows().into_iter().next().filter(|_| coba > 4) else { return glib::ControlFlow::Continue };
+    let mut tekan: Vec<String> = env::var("CATATAN_GTA_TEKAN").map_or(vec![], |t| t.split('|').rev().map(Into::into).collect());
+    let (app, mut tunggu) = (app.clone(), angka("CATATAN_GTA_TUNGGU").unwrap_or(1500) / 100);
+    glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
+        tunggu -= 1;
+        let Some(w) = app.windows().into_iter().next().filter(|_| tunggu <= 0) else { return glib::ControlFlow::Continue };
+        if let Some(nama) = tekan.pop() {
+            match cari_tombol(w.upcast_ref(), &nama) {
+                Some(b) => b.emit_clicked(),
+                None => eprintln!("tombol {nama:?} tidak ada"),
+            }
+            tunggu = 12;
+            return glib::ControlFlow::Continue;
+        }
         let s = gtk::Snapshot::new();
         gtk::WidgetPaintable::new(Some(&w)).snapshot(&s, w.width() as f64, w.height() as f64);
         // Kosong kalau jendelanya sedang digambar ulang: coba lagi.
@@ -69,10 +77,17 @@ fn foto(app: &Application) {
     });
 }
 
+/// Tombol yang tampil, dicari dari keterangan atau tulisannya.
 #[cfg(feature = "foto")]
 fn cari_tombol(w: &gtk::Widget, nama: &str) -> Option<gtk::Button> {
-    if let Some(b) = w.downcast_ref::<gtk::Button>().filter(|b| b.label().is_some_and(|l| l == nama)) {
-        return Some(b.clone());
+    if !w.is_mapped() {
+        return None;
+    }
+    if let Some(b) = w.downcast_ref::<gtk::Button>() {
+        let teks = b.child().and_downcast::<gtk::Label>().map(|l| l.text());
+        if b.tooltip_text().or(b.label()).or(teks).is_some_and(|t| t == nama) {
+            return Some(b.clone());
+        }
     }
     let mut anak = w.first_child();
     while let Some(a) = anak {

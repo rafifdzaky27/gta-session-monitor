@@ -1,6 +1,6 @@
 //! Hasil satu sesi dibanding sesi lain. Dipakai di monitor kedua dan di aplikasi utama.
 
-use crate::{grafik::{self, FPS, Garis, Grafik, Isi, LAMA, banding}, monitor::soal, widget::*};
+use crate::{grafik::{self, FPS, Garis, Grafik, Isi, LAMA, banding}, widget::*};
 use catatan_gta::{banding::*, dasar::{Lokasi, maks, median}, model::*, simpanan::{pengguna, ubah_pengguna}};
 use gtk::{Align, Box as Kotak, Grid, Overlay, ToggleButton, prelude::*};
 use std::rc::Rc;
@@ -303,4 +303,30 @@ pub fn batang_setting(data: Vec<(String, f64, f64)>) -> Overlay {
     k.append(&keterangan(Bentuk::Utama, [("w-fps", "median"), ("w-fps-redup", "5% terendah")]));
     k.append(&grafik::banding(data.into_iter().map(|(n, a, b)| (n, vec![(a, FPS), (b, redup)])).collect(), 14.0, 16.0));
     Bentuk::Utama.kartu(&k)
+}
+
+/// Satu masalah. Latar berwarna hanya untuk yang sedang terjadi.
+fn soal(judul: &str, kapan: &str, rinci: &str, tingkat: Tingkat, aktif: bool, ringkas: bool) -> Kotak {
+    let luar = kolom(0);
+    luar.add_css_class("soal");
+    if aktif {
+        tandai(&luar, Some(tingkat));
+    }
+    let k = kolom(if ringkas { 1 } else { 3 });
+    tepi(&k, if ringkas { 8 } else { 12 }, if ringkas { 12 } else { 18 });
+    let atas = baris(10);
+    let j = paragraf("", &["judul"]);
+    j.set_hexpand(true);
+    isi(&j, judul, Some(tingkat));
+    atas.append(&j);
+    let w = kanan(kapan, &["redup", "rinci"]);
+    w.set_valign(Align::Start);
+    w.set_margin_top(2);
+    atas.append(&w);
+    k.append(&atas);
+    if !rinci.is_empty() {
+        k.append(&paragraf(rinci, &["redup", "rinci"]));
+    }
+    luar.append(&k);
+    luar
 }
