@@ -1,9 +1,9 @@
 use catatan_gta::{dasar::Lokasi, pantau, simpanan};
 use std::{env, path::PathBuf, process::ExitCode};
 
-const BANTUAN: &str = "catatan-gta-pencatat pantau         jalan terus: isi monitor, catat sesi, tampilkan hasil
-catatan-gta-pencatat impor          olah log yang belum tercatat (--ulang: semuanya)
-catatan-gta-pencatat impor-vodka F  ambil sesi dari launcher.log tertentu";
+const BANTUAN: &str = "catatan-gta-pencatat pantau         keep running: feed the monitor, record sessions, show results
+catatan-gta-pencatat impor          process logs not recorded yet (--ulang: all of them)
+catatan-gta-pencatat impor-vodka F  import sessions from a given launcher.log";
 
 fn main() -> ExitCode {
     let lok = Lokasi::baku();
@@ -13,7 +13,7 @@ fn main() -> ExitCode {
         Some("impor") => lok.siapkan().map(|()| {
             let h = simpanan::impor(&lok, arg.iter().any(|a| a == "--ulang"));
             h.baru.iter().for_each(|s| println!("{}: {:?}", s.id, s.ringkas));
-            h.gagal.iter().for_each(|g| eprintln!("gagal: {g}"));
+            h.gagal.iter().for_each(|g| eprintln!("failed: {g}"));
         }),
         Some("impor-vodka") => lok.siapkan().map(|()| simpanan::impor_vodka(&lok, &arg[1..].iter().map(PathBuf::from).collect::<Vec<_>>(), true)),
         _ => {

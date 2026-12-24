@@ -54,7 +54,7 @@ pub fn buka(app: &Application, lok: &Rc<Lokasi>) {
         return;
     }
     let Some(m) = layar_kedua() else {
-        eprintln!("Hanya ada satu monitor, layar kedua tidak dibuka.");
+        eprintln!("There is only one monitor, so the second monitor was not opened.");
         return;
     };
     jendela(app, lok, &m, pengguna(lok).mode);

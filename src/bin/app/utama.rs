@@ -215,7 +215,7 @@ impl Utama {
         kepala.append(&otomatis);
         let buka = tombol_teks("Open now", 15., || {
             if let Ok(p) = std::env::current_exe() && let Err(e) = Command::new(p).arg("layar").spawn() {
-                eprintln!("monitor kedua tidak terbuka: {e}");
+                eprintln!("second monitor did not open: {e}");
             }
         });
         buka.add_css_class("tepi-16");

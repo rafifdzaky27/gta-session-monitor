@@ -1,164 +1,166 @@
 # Catatan GTA: requirements v1.0
 
-Status: disetujui 23 Desember 2026, sedang diuji
+Status: approved on 23 December 2026, being tested
 
-## 1. Masalah
+## 1. Problem
 
-1. Overlay bawaan port (misalnya Vodka) besar dan menutupi health bar di kiri atas.
-2. Waktu game bermasalah, penyebabnya tidak kelihatan. Monitor kedua ada, tapi cuma dipakai untuk membuka Claude.
-3. Rangkuman sesi (fps, stutter, suhu) harus diminta manual setiap selesai main.
-4. Sulit membandingkan hasil antar port dan antar perubahan setting grafis.
+1. The port's own overlay (Vodka's, for example) is large and covers the health bar in the top left.
+2. When the game misbehaves, the cause is not visible. There is a second monitor, but it is only used to keep Claude open.
+3. A session summary (fps, stutter, temperatures) has to be asked for by hand after every session.
+4. It is hard to compare results between ports and between graphics settings.
 
-## 2. Pemakai dan perangkat
+## 2. Users and hardware
 
-- Pemakai: aku dan adikku, di satu PC yang sama.
-- Monitor game: DP-3, 2560x1440, 165 Hz.
-- Monitor pemantau: HDMI-A-1, 1920x1080, 75 Hz.
-- Sistem: CachyOS KDE Wayland. Port utama PengVIn; data Vodka berasal dari Windows.
-- GTA jalan di borderless window. Sambil main, monitor kedua kadang dipakai untuk chat dengan Claude.
+- Users: me and my younger sibling, on the same PC.
+- Game monitor: DP-3, 2560x1440, 165 Hz.
+- Second monitor: HDMI-A-1, 1920x1080, 75 Hz.
+- System: CachyOS, KDE on Wayland. PengVIn is the main port; the Vodka data comes from Windows.
+- GTA runs in a borderless window. While playing, the second monitor is sometimes used to chat with Claude.
 
-## 3. Fitur
+## 3. Features
 
-Prioritas: **W** wajib di v1.0, **S** sebaiknya ada, **N** nanti.
+Priority: **M** must be in v1.0, **S** should be there, **L** later.
 
-### A. Monitor di layar kedua
+### A. Second monitor
 
-| ID | Kebutuhan | Prioritas |
+| ID | Requirement | Priority |
 |---|---|---|
-| A1 | Layar penuh di monitor kedua, semua angka utama muat di 1920x1080 tanpa scroll dan terbaca dari posisi main | W |
-| A2 | Terbuka sendiri di monitor kedua waktu GTA jalan, tanpa mengambil fokus dari game | W |
-| A3 | Tidak menggambar apa pun di atas game | W |
-| A4 | Game: fps asli, fps di layar, jeda terlama, status menu | W |
-| A5 | CPU: beban total dan per core, clock, suhu, RPM kipas | W |
-| A6 | GPU: beban, clock, suhu edge/hotspot/memori, daya, kipas, VRAM | W |
-| A7 | RAM: terpakai total, dipakai game, swap, suhu tiap keping | W |
-| A8 | Disk: baca/tulis per SSD, suhu NVMe, sisa ruang | W |
-| A9 | Jaringan: kecepatan, status, dan suhu LAN | S |
-| A10 | Grafik 5 menit terakhir untuk fps, suhu, dan beban | W |
-| A11 | Bisa dimatikan supaya tidak terbuka otomatis | S |
-| A12 | Mode ringkas: strip 420 piksel di pinggir kiri, jendela lain seperti Claude menyesuaikan di sebelahnya | W |
-| A13 | Bisa dikecilkan atau ditutup kapan saja, pencatatan tetap jalan, dan hasil tetap muncul setelah main | W |
+| A1 | Full screen on the second monitor. All main numbers fit in 1920x1080 without scrolling and are readable from the playing position | M |
+| A2 | Opens on the second monitor by itself when GTA starts, without taking focus from the game | M |
+| A3 | Draws nothing over the game | M |
+| A4 | Game: real fps, on-screen fps, longest gap, whether a menu is open | M |
+| A5 | CPU: total and per-core load, clock, temperature, fan RPM | M |
+| A6 | GPU: load, clock, edge/hotspot/memory temperature, power, fan, VRAM | M |
+| A7 | RAM: total used, used by the game, swap, temperature of each stick | M |
+| A8 | Disk: read/write per SSD, NVMe temperature, free space | M |
+| A9 | Network: speed, state, and LAN temperature | S |
+| A10 | Charts of the last 5 minutes for fps, temperature, and load | M |
+| A11 | Opening automatically can be turned off | S |
+| A12 | Strip view: 420 pixels on the left edge, and other windows such as Claude make room beside it | M |
+| A13 | Can be minimised or closed at any time. Recording continues, and the results still appear after playing | M |
 
-### B. Petunjuk masalah
+### B. Problem hints
 
-Panel ini menampilkan gejala yang terukur dan waktunya. Kalau penyebabnya belum pasti, tulisannya "kemungkinan".
+This part shows measured symptoms and when they happened. If the cause is not certain, the text says "may be".
 
-| ID | Masalah | Tanda yang dipakai | Prioritas |
+| ID | Problem | Signal used | Priority |
 |---|---|---|---|
-| B1 | CPU kepanasan (pernah 95 °C) | kuning mulai 90 °C, merah mulai 95 °C, ditambah clock turun | W |
-| B2 | RAM bocor (Vodka pernah sampai 24 GB lalu fps jatuh ke 13–16) | RAM game naik terus, atau sistem mulai memakai swap | W |
-| B3 | VRAM hampir penuh | mulai 11,5 dari 12 GB | W |
-| B4 | GPU mentok | beban 95% ke atas bersamaan dengan fps turun | W |
-| B5 | LAN hang (54 kali di sesi 23 Desember) | pesan kernel r8169 | W |
-| B6 | SSD Samsung reset SATA (sekarang berisi CachyOS) | pesan kernel ATA | W |
-| B7 | Disk lambat atau tersendat | waktu tunggu I/O naik bersamaan dengan jeda gambar | S |
-| B8 | DualSense atau perangkat USB putus | pesan kernel USB | S |
-| B9 | Error hardware (RAM pernah gagal di 6000) | pesan MCE kernel; aplikasi tidak bisa menguji RAM | S |
-| B10 | GPU hang atau reset | pesan kernel amdgpu | W |
+| B1 | CPU overheating (has reached 95 °C) | yellow from 90 °C, red from 95 °C, plus a falling clock | M |
+| B2 | RAM leak (Vodka once reached 24 GB, then fps fell to 13–16) | the game's RAM keeps growing, or the system starts to swap | M |
+| B3 | VRAM almost full | from 11.5 of 12 GB | M |
+| B4 | GPU at its limit | load of 95% or more while fps drops | M |
+| B5 | LAN hang (54 times in the 23 December session) | r8169 kernel messages | M |
+| B6 | Samsung SSD SATA reset (it now holds CachyOS) | ATA kernel messages | M |
+| B7 | Slow or stalling disk | I/O wait rises together with frame gaps | S |
+| B8 | DualSense or another USB device disconnects | USB kernel messages | S |
+| B9 | Hardware error (the RAM once failed at 6000) | MCE kernel messages; the app cannot test RAM | S |
+| B10 | GPU hang or reset | amdgpu kernel messages | M |
 
-### C. Hasil otomatis setelah main
+### C. Automatic results after playing
 
-| ID | Kebutuhan | Prioritas |
+| ID | Requirement | Priority |
 |---|---|---|
-| C1 | Setelah game ditutup, halaman hasil langsung muncul di monitor kedua | W |
-| C2 | Isi: lama main, fps rata-rata dan median, 5% terendah, fps di layar, persen waktu patah, jeda terlama, suhu, RAM, VRAM | W |
-| C3 | Dibandingkan dengan sesi terakhir yang memenuhi aturan di bagian 4 | W |
-| C4 | Kesimpulan satu kalimat: lebih baik, kurang lebih sama, campur, atau lebih buruk, beserta alasannya | W |
-| C5 | Daftar kejadian: jam patah terparah dan masalah dari bagian B yang terjadi saat itu | W |
-| C6 | Kolom catatan rasa main, misalnya "masih ghosting" | S |
-| C7 | Tersimpan sendiri tanpa menekan apa pun | W |
+| C1 | The results page appears on the second monitor right after the game closes | M |
+| C2 | Contents: play time, average and median fps, lowest 5%, on-screen fps, time spent hitching, longest gap, temperatures, RAM, VRAM | M |
+| C3 | Compared with the last session that meets the rules in section 4 | M |
+| C4 | A one-sentence verdict: better, about the same, mixed, or worse, with the reason | M |
+| C5 | List of events: when the worst hitches happened, and any problem from part B at that moment | M |
+| C6 | A note about how it felt, such as "still ghosting" | S |
+| C7 | Saved without pressing anything | M |
 
-### D. Perbandingan
+### D. Comparison
 
-| ID | Kebutuhan | Prioritas |
+| ID | Requirement | Priority |
 |---|---|---|
-| D1 | Bandingkan dua sesi mana pun, termasuk beda port | W |
-| D2 | Tampilkan hanya setting yang berubah | W |
-| D3 | Saring per pemain, port, dan preset | W |
-| D4 | Rangkuman per kombinasi setting dari semua sesi yang cukup lama | S |
-| D5 | Tandai satu sesi sebagai patokan | S |
-| D6 | Ambil log Vodka dari partisi Windows secara otomatis, hanya baca | S |
-| D7 | Dukungan port lain | N |
+| D1 | Compare any two sessions, including different ports | M |
+| D2 | Show only the settings that changed | M |
+| D3 | Filter by player, port, and preset | M |
+| D4 | Summary per combination of settings, from every session that is long enough | S |
+| D5 | Mark one session as the baseline | S |
+| D6 | Fetch Vodka logs from the Windows partition automatically, read only | S |
+| D7 | Support for other ports | L |
 
-### Tidak dikerjakan
+### Out of scope
 
-- Overlay di atas game.
-- Mengubah setting, save, atau file game.
-- Mengirim data ke internet.
+- An overlay on top of the game.
+- Changing the game's settings, saves, or files.
+- Sending data to the internet.
 
-## 4. Aturan perbandingan
+## 4. Comparison rules
 
-Dihitung dari 7 sesi yang sudah ada dengan mengambil potongan berdurasi N menit dan membandingkannya dengan sesi utuh:
+Calculated from the 7 sessions available at the time, by taking N-minute pieces and comparing them with the whole session:
 
-| Durasi | Median fps meleset paling jauh | 90% potongan meleset kurang dari |
+| Length | Largest error in median fps | 90% of pieces are off by less than |
 |---|---|---|
-| 5 menit | 8,9 | 2,2 |
-| 10 menit | 8,3 | 1,8 |
-| **15 menit** | **2,5** | **1,6** |
-| 30 menit | 1,5 | 1,2 |
+| 5 minutes | 8.9 | 2.2 |
+| 10 minutes | 8.3 | 1.8 |
+| **15 minutes** | **2.5** | **1.6** |
+| 30 minutes | 1.5 | 1.2 |
 
-- Pembanding otomatis: sesi terakhir dengan **minimal 15 menit gameplay**. Menu dan loading tidak dihitung.
-- Diutamakan pemain yang sama. Kalau tidak ada, pakai sesi pemain lain dan beri keterangan.
-- Sesi di bawah 15 menit tetap dicatat, tapi tidak diberi kesimpulan dan tidak jadi pembanding otomatis.
-- Selisih yang dianggap nyata: median fps lebih dari 2, 5% terendah lebih dari 6, waktu patah lebih dari 11 poin. Di bawah itu ditulis "kurang lebih sama".
-- "Patah" berarti jendela 5 detik yang punya jeda di atas 50 ms.
-- Angka ini ditinjau lagi setelah ada 10 sesi PengVIn berdurasi minimal 15 menit.
+- Automatic comparison: the last session with **at least 15 minutes of gameplay**. Menus and loading do not count.
+- The same player is preferred. If there is none, another player's session is used and labelled as such.
+- Sessions under 15 minutes are still recorded, but get no verdict and are never picked automatically.
+- A difference counts as real when median fps differs by more than 2, the lowest 5% by more than 6, or hitching time by more than 11 points. Anything below that is "about the same".
+- "Hitching" means a 5-second window with a gap above 50 ms.
+- These numbers will be reviewed after 10 PengVIn sessions of at least 15 minutes.
 
-## 5. Batasan
+## 5. Constraints
 
-- Pencatat memakai kurang dari 1% total CPU, dan fps dengan atau tanpa aplikasi tidak berbeda nyata.
-- Ditulis dengan Rust, tampilannya GTK4 biasa, tanpa Chromium atau webview.
-- Tampilan digambar dengan CPU supaya GPU tetap untuk game.
-- Gaya tampilan: satu kartu per komponen, tiap komponen punya warna dan grafik sendiri. Acuannya Mission Center dan HardwareVisualizer, halaman hasil dari CapFrameX.
-- Berjalan tanpa izin admin. Mode ringkas butuh paket `gtk4-layer-shell` dari repo distro.
-- Tidak menulis ke partisi NTFS, folder save, atau config PengVIn.
-- Kalau aplikasi atau pencatatnya mati, game tidak terpengaruh.
-- Kalau format log berubah setelah update port, aplikasi memberi tahu, bukan diam-diam menampilkan angka kosong.
+- The recorder uses less than 1% of the whole CPU, and fps with and without the app shows no real difference.
+- Written in Rust with plain GTK4, without Chromium or a webview.
+- The interface is drawn by the CPU, so the GPU stays free for the game.
+- Visual style: the second monitor shows the PC as seen by a heat camera. Every number and problem sits on its own part: the CPU temperature on the CPU cooler, a LAN problem at the LAN port. A part's colour is its temperature, not decoration, so whatever is hot or in trouble is visible before its number is read. In the main app every session has a cable, and the two sessions plugged into the PC are compared. The decisions behind this are in [the heat view design](docs/superpowers/specs/2026-12-24-heat-view-design.md).
+- Runs without admin rights. The strip needs the `gtk4-layer-shell` package from the distribution's repository.
+- Never writes to the NTFS partition, the save folder, or the PengVIn config.
+- If the app or the recorder dies, the game is not affected.
+- If a port update changes the log format, the app says so instead of silently showing empty numbers.
 
-Yang tidak bisa dibaca tanpa admin: daya CPU (watt) dan suhu SSD Samsung.
+Not readable without admin rights: CPU power (watts) and the Samsung SSD's temperature.
 
-## 6. Data dan GitHub
+## 6. Data and GitHub
 
-- Masuk repo: kode, dokumen, dan contoh data buatan.
-- Tetap di PC: sesi asli, data sensor, nama pemain, dan log.
-- Repo privat dulu. Dijadikan publik setelah bagian 7 terpenuhi.
+- In the repository: code, documents, and made-up sample data.
+- Stays on the PC: real sessions, sensor data, player names, logs, and the owner's own PC photo.
+- The repository starts private. It becomes public once section 7 is met.
 
-## 7. Kriteria selesai v1.0
+## 7. Done criteria for v1.0
 
-1. Semua kebutuhan **W** berfungsi di sesi GTA sungguhan, minimal satu sesi olehku dan satu oleh adikku.
-2. Halaman hasil muncul paling lama 30 detik setelah game ditutup.
-3. Angka hasil cocok dengan hitungan manual dari log yang sama.
-4. Monitor kedua terbuka tanpa game kehilangan fokus.
-5. Pemakaian CPU pencatat dan perbandingan fps di bagian 5 sudah diukur.
+1. Every **M** requirement works in a real GTA session, at least one played by me and one by my sibling.
+2. The results page appears at most 30 seconds after the game closes.
+3. The results match a manual calculation from the same log.
+4. The second monitor opens without the game losing focus.
+5. The recorder's CPU use and the fps comparison in section 5 have been measured.
 
-## 8. Hasil uji
+## 8. Test results
 
-Sudah diuji di GTA sungguhan (23 Desember, borderless, sesi sedang berjalan):
+Tested in real GTA (23 December, borderless, during a session, with the previous interface):
 
-- Layar kedua terbuka dalam mode ringkas tanpa mengambil fokus dari GTA.
-- Jendela Claude otomatis menyempit ke sebelah strip (x=420, lebar 1500).
-- Beban: pencatat 0,35% dan strip 0,26% dari satu core, RAM 9 MB dan 59 MB.
-- Lama main tetap benar walau pencatat baru dijalankan di tengah sesi.
-- Tampilan bisa di-update di tengah sesi tanpa memotong pencatatan.
-- Hasil siap 5 detik setelah GTA ditutup.
-- Median fps cocok dengan hitungan ulang dari log (28,6). 5% terendah 23,8, hitungan ulang 24,0.
+- The second monitor opens as a strip without taking focus from GTA.
+- The Claude window automatically narrows to fit beside the strip (x=420, width 1500).
+- Load: recorder 0.35% and strip 0.26% of one core, using 9 MB and 59 MB of RAM.
+- Play time stays correct even when the recorder starts in the middle of a session.
+- The interface can be updated during a session without interrupting the recording.
+- Results are ready 5 seconds after GTA closes.
+- Median fps matches a recalculation from the log (28.6). Lowest 5% is 23.8, recalculated 24.0.
 
-Sudah diuji, tapi baru dengan game tiruan atau layar virtual:
+Tested, but only with a fake game or a virtual display:
 
-- Layar penuh tidak mengambil fokus. Butuh aturan jendela KDE, dipasang oleh `pasang.sh`.
-- Hasil tetap muncul walau layar kedua sedang dikecilkan.
-- Angka 10 sesi lama sama dengan hitungan versi Python.
+- Full screen does not take focus. This needs a KDE window rule, installed by `pasang.sh`.
+- Results still appear while the second monitor is minimised.
+- The numbers for 10 old sessions match the Python version's.
+- Every screen of the new interface matches its design, checked with sample data.
 
-Belum diuji:
+Not tested yet:
 
-- Fokus game waktu layar penuh terbuka di monitor asli.
-- Satu sesi oleh adikku.
-- Pengaruh ke fps, butuh satu sesi penuh tanpa compile.
+- The new interface in a real session: game focus, readability from the playing position, and CPU use of the full screen and the strip.
+- Game focus when the full screen opens on the real monitor.
+- One session played by my sibling.
+- The effect on fps, which needs a full session with nothing compiling.
 
-## 9. Urutan pengerjaan
+## 9. Order of work
 
-1. Monitor layar kedua (A) dan pembuktian bagian 8.
-2. Hasil otomatis dan aturan perbandingan (C, bagian 4).
-3. Petunjuk masalah (B).
-4. Filter dan sisa perbandingan (D).
-5. Uji di sesi sungguhan, lalu GitHub.
+1. Second monitor (A) and the tests in section 8.
+2. Automatic results and comparison rules (C, section 4).
+3. Problem hints (B).
+4. Filters and the rest of the comparison features (D).
+5. Tests in real sessions, then GitHub.

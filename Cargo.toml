@@ -27,7 +27,7 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
-# Build cepat untuk memeriksa tampilan.
+# Fast build for checking the interface.
 [profile.uji]
 inherits = "release"
 opt-level = 1
@@ -36,7 +36,7 @@ codegen-units = 16
 incremental = true
 
 [features]
-# Mode ringkas menempel di pinggir layar seperti panel. Butuh paket gtk4-layer-shell.
+# The strip docks to the screen edge like a panel. Needs the gtk4-layer-shell package.
 panel = ["dep:gtk4-layer-shell"]
-# Simpan isi jendela ke berkas PNG, untuk memeriksa tampilan.
+# Saves the window to a PNG file, for checking the interface.
 foto = []

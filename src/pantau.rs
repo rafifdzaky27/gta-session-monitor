@@ -12,7 +12,7 @@ pub const TANDA_DILIHAT: &str = "dilihat";
 
 fn status(lok: &Lokasi, s: &Status) {
     if let Err(e) = simpan(&lok.live.join("status.json"), s) {
-        eprintln!("status tidak tertulis: {e}");
+        eprintln!("status not written: {e}");
     }
 }
 
@@ -58,7 +58,7 @@ impl Rekaman {
         let f = lok.sensor().join(sekarang().strftime("%Y-%m-%d_%H%M%S.csv").to_string());
         let mut csv = File::create(&f)?;
         writeln!(csv, "{KOLOM}")?;
-        println!("mencatat ke {}", f.display());
+        println!("recording to {}", f.display());
         Ok(Self { csv, csv_terakhir: None, puncak: (0.0, 0.0), log: LogLive::default(), kernel: LogKernel::default(), baris: VecDeque::new(), pesan: vec![], awas: Pengawas::default(), mulai: mulai_game(game).unwrap_or_else(|| jiff::Timestamp::now().as_second()) })
     }
 
@@ -73,7 +73,7 @@ impl Rekaman {
         let baris = writeln!(self.csv, "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{io:.1},{swap:.1}", sekarang().strftime("%H:%M:%S"),
             u.ram_game_mb, u.ram_bebas_mb, u.swap_mb, u.vram_mb, u.gpu_persen, u.gpu_c, u.hotspot_c, u.gpu_w, u.cpu_c, u.cpu_mhz, u.kipas, u.cpu_persen.unwrap_or(0.0), u.gpu_mhz, u.gpu_mem_c, u.nvme_c);
         if let Err(e) = baris {
-            eprintln!("sensor tidak tersimpan: {e}");
+            eprintln!("sensors not saved: {e}");
         }
     }
 
@@ -110,7 +110,7 @@ fn selesai(lok: &Lokasi) {
         kabari("GTA session recorded", &format!("{} min, {} fps{patah}", crate::banding::angka(r.menit, 0), crate::banding::angka(r.fps.unwrap_or(0.0), 1)));
     }
     for g in &h.gagal {
-        eprintln!("gagal diolah: {g}");
+        eprintln!("could not process: {g}");
     }
     if let Some(g) = h.gagal.last() {
         kabari("The GTA session could not be read", g);
@@ -121,7 +121,7 @@ pub fn pantau(lok: &Lokasi) -> io::Result<()> {
     lok.siapkan()?;
     status(lok, &Status::default());
     for g in impor(lok, false).gagal {
-        eprintln!("gagal diolah: {g}");
+        eprintln!("could not process: {g}");
     }
     let mut sensor = Sensor::default();
     let mut jejak: VecDeque<Jejak> = VecDeque::new();
@@ -165,7 +165,7 @@ pub fn pantau(lok: &Lokasi) -> io::Result<()> {
         }
         let live = Live { t: jiff::Timestamp::now().as_second(), main: !game.is_empty(), mulai: rekam.as_ref().map(|r| r.mulai), kini: u, jejak: jejak.iter().copied().collect(), jendela, masalah };
         if let Err(e) = simpan(&lok.live.join("live.json"), &live) {
-            eprintln!("data live tidak tertulis: {e}");
+            eprintln!("live data not written: {e}");
         }
         sleep(SELANG.saturating_sub(awal.elapsed()).max(Duration::from_millis(200)));
     }

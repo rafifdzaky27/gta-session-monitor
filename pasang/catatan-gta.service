@@ -1,5 +1,5 @@
 [Unit]
-Description=Catatan GTA: pantau dan catat sesi otomatis
+Description=Catatan GTA: monitor and record sessions automatically
 After=graphical-session.target
 PartOf=graphical-session.target
 

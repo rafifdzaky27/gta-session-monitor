@@ -18,7 +18,7 @@ pub fn semua_sesi(lok: &Lokasi) -> Vec<Sesi> {
         let mut s: Option<Sesi> = muat(f);
         match &mut s {
             Some(s) => terjemah::sesi(s),
-            None => eprintln!("{}: tidak bisa dibaca", f.display()),
+            None => eprintln!("{}: cannot be read", f.display()),
         }
         s
     }).collect();
@@ -35,7 +35,7 @@ pub fn ubah_pengguna(lok: &Lokasi, f: impl FnOnce(&mut Pengguna)) -> Pengguna {
     let mut p = pengguna(lok);
     f(&mut p);
     if let Err(e) = simpan(&lok.data.join("pengguna.json"), &p) {
-        eprintln!("pilihan tidak tersimpan: {e}");
+        eprintln!("choice not saved: {e}");
     }
     p
 }

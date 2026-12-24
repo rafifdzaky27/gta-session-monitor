@@ -211,7 +211,7 @@ impl Default for LogKernel {
     fn default() -> Self {
         let (kirim, masuk) = channel();
         let mut proses = Command::new("journalctl").args(["-kf", "-n0", "-o", "short", "--no-pager"]).env("LC_ALL", "C")
-            .stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| eprintln!("log kernel tidak terbaca: {e}")).ok();
+            .stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| eprintln!("kernel log not readable: {e}")).ok();
         if let Some(out) = proses.as_mut().and_then(|p| p.stdout.take()) {
             thread::spawn(move || BufReader::new(out).lines().map_while(Result::ok).try_for_each(|l| kirim.send(l)));
         }

@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
 Name=Catatan GTA
-Comment=Pantau, catat, dan bandingkan sesi GTA
+Comment=Monitor, record, and compare GTA sessions
 Exec=@BIN@/catatan-gta
 Icon=catatan-gta
 Categories=Game;
 Actions=layar;
 
 [Desktop Action layar]
-Name=Buka monitor kedua
+Name=Open second monitor
 Exec=@BIN@/catatan-gta layar
