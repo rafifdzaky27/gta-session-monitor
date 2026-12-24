@@ -1,6 +1,6 @@
 //! Aplikasi utama: daftar sesi di kiri, isi sesi dan perbandingannya di kanan.
 
-use crate::{hasil::{self, Bentuk}, widget::*};
+use crate::{hasil_lama::{self as hasil, Bentuk}, widget::*};
 use catatan_gta::{banding::*, dasar::Lokasi, model::*, simpanan::{pengguna, semua_sesi, ubah_pengguna}};
 use gtk::{Align, Application, ApplicationWindow, Box as Kotak, CheckButton, DropDown, Entry, Grid, ListBox, PolicyType, ScrolledWindow, Stack, glib, prelude::*};
 use std::{cell::RefCell, collections::BTreeMap, process::Command, rc::Rc, time::{Duration, SystemTime}};

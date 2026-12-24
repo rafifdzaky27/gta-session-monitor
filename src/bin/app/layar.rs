@@ -26,7 +26,8 @@ struct Layar {
     kembali: Button,
     panas: Button,
     isi: RefCell<Option<(Pc, Isi)>>,
-    hasil: RefCell<Option<String>>,
+    /// Hasil yang sedang tampil, dan gambar PC yang dipakainya.
+    hasil: RefCell<Option<(String, Pc)>>,
     /// Sesi yang dibuka sendiri dari monitor, dan hasil yang sudah ditutup.
     buka: RefCell<Option<String>>,
     tutup: RefCell<Option<String>>,
@@ -96,7 +97,7 @@ fn jendela(app: &Application, lok: &Rc<Lokasi>, m: &gdk::Monitor, mode: Mode) {
         }
         let tadi = l2.hasil.borrow().clone();
         l2.perbarui();
-        let baru = l2.hasil.borrow().is_some() && *l2.hasil.borrow() != tadi;
+        let baru = l2.hasil.borrow().is_some() && l2.hasil.borrow().as_ref().map(|h| &h.0) != tadi.as_ref().map(|h| &h.0);
         if baru && !l2.jendela.is_visible() {
             // Strip dikecilkan dengan disembunyikan.
             l2.jendela.set_visible(true);
@@ -195,11 +196,11 @@ impl Layar {
         }
         let selesai = s.keadaan == Keadaan::Selesai;
         let otomatis = s.hasil.clone().filter(|h| selesai && Some(h) != self.tutup.borrow().as_ref());
+        let p = pengguna(&self.lok);
         let mau = self.buka.borrow().clone().or(otomatis);
-        if mau.is_some() && self.buka_hasil(mau.as_deref().unwrap_or_default()) {
+        if let Some(id) = mau && self.buka_hasil(&id, foto::pc(&self.lok, &p)) {
             return;
         }
-        let p = pengguna(&self.lok);
         if tampil == Tampil::TidakJalan && tadi != Some(tampil) {
             self.terakhir.replace(semua_sesi(&self.lok).into_iter().next());
         }
@@ -248,6 +249,9 @@ impl Layar {
             self.isi.replace(Some((pc, isi)));
         }
         self.hasil.replace(None);
+        if self.mode == Mode::Ringkas {
+            self.tinggi(TINGGI);
+        }
         match self.isi.borrow().as_ref().map(|i| &i.1) {
             Some(Isi::Penuh(m)) => self.ganti_isi(&m.papan.akar),
             Some(Isi::Strip(m)) => self.ganti_isi(&m.papan.akar),
@@ -256,17 +260,28 @@ impl Layar {
     }
 
     /// `false` kalau sesinya tidak ada.
-    fn buka_hasil(&self, id: &str) -> bool {
-        if self.hasil.borrow().as_deref() == Some(id) {
+    fn buka_hasil(&self, id: &str, pc: Pc) -> bool {
+        let kunci = Some((id.to_string(), pc));
+        if *self.hasil.borrow() == kunci {
             return true;
         }
         let semua = semua_sesi(&self.lok);
         let Some(s) = semua.iter().find(|s| s.id == id) else { return false };
         self.kepala(true, false);
         let bentuk = if self.mode == Mode::Penuh { Bentuk::Penuh } else { Bentuk::Ringkas };
-        self.ganti_isi(&hasil::halaman(&self.lok, s, pembanding(&semua, s), bentuk));
-        self.hasil.replace(Some(id.into()));
+        let w = hasil::halaman(&self.lok, pc, s, pembanding(&semua, s), bentuk);
+        self.ganti_isi(&w);
+        if bentuk == Bentuk::Ringkas {
+            self.tinggi(f64::from(w.measure(gtk::Orientation::Vertical, LEBAR as i32).1).max(TINGGI));
+        }
+        self.hasil.replace(kunci);
         true
+    }
+
+    /// Hasil di strip bisa lebih panjang dari layarnya, jadi digulir.
+    fn tinggi(&self, h: f64) {
+        self.akar.tinggi(h);
+        self.akar.pindah(&self.wadah, kotak(0., 0., LEBAR, h));
     }
 
     fn aksi(&self) -> Aksi {

@@ -26,3 +26,9 @@ scrollbar slider { background: alpha(#F4EEE3, 0.26); border: none; border-radius
 .selubung.netral { border-color: #26292F; }
 .masalah { background: #0C1C1F; padding: 16px 16px 0 16px; }
 .masalah.ada { background: #3A130B; padding: 10px 16px 0 16px; }
+.tombol.rasa { min-height: 44px; }
+.tombol.tepi-16 { padding: 0 16px; }
+.tombol.tepi-13 { padding: 0 13px; }
+.garis-bawah { border-bottom: 1px solid alpha(#F4EEE3, 0.17); }
+.kosong { background: #081114; }
+.isi-redup { background: #1E444A; }

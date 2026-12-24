@@ -212,6 +212,23 @@ pub fn pilihan(teks: &str, besar: f64) -> gtk::ToggleButton {
     b
 }
 
+/// Pilihan yang diberi centang saat terpilih.
+pub fn pilihan_centang(teks: &str, besar: f64, aktif: bool) -> gtk::ToggleButton {
+    let gaya = move |aktif| if aktif { tebal(besar, 0x050B0D) } else { biasa(besar, TERANG) };
+    let (t, centang) = (Tulisan::baru(gaya(aktif), teks), ikon("check", (besar + 2.0).round() as i32));
+    centang.set_visible(aktif);
+    let isi = gtk::Box::builder().spacing(6).halign(Align::Center).build();
+    isi.append(&centang);
+    isi.append(&t.label);
+    let b = gtk::ToggleButton::builder().child(&isi).active(aktif).css_classes(["tombol", "pilihan", "rasa"]).build();
+    b.connect_toggled(move |b| {
+        centang.set_visible(b.is_active());
+        t.gaya.set(gaya(b.is_active()));
+        t.sesuaikan();
+    });
+    b
+}
+
 pub fn pasang_css(layar: &gdk::Display) {
     let css = gtk::CssProvider::new();
     css.load_from_string(concat!(include_str!("lama.css"), include_str!("gaya.css")));

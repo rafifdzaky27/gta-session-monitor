@@ -185,6 +185,31 @@ pub fn tanda_live(jendela: &[f64]) -> Vec<Tanda> {
     v
 }
 
+/// Kabel satu sesi, dibagi `bagian`: yang seperempat jendelanya atau lebih patah dibiarkan kosong.
+/// Tidak ada tanda sama sekali kalau jedanya tidak tercatat.
+pub fn tanda_sesi(s: &catatan_gta::model::Sesi, bagian: usize) -> Vec<Tanda> {
+    let jeda: Vec<f64> = s.potongan.iter().filter_map(|p| p.2).collect();
+    if jeda.is_empty() {
+        return vec![];
+    }
+    let bagian = bagian.min(jeda.len());
+    (0..bagian).map(|i| {
+        let v = &jeda[i * jeda.len() / bagian..(i + 1) * jeda.len() / bagian];
+        if v.iter().filter(|j| **j > PATAH).count() * 4 >= v.len() { Tanda::Patah } else { Tanda::Lancar }
+    }).collect()
+}
+
+/// Lingkaran putus-putus: tempat colokan yang masih kosong.
+pub fn colokan(besar: i32, warna: Warna) -> DrawingArea {
+    Lukisan::baru(besar, besar, (), move |cr, w, _, ()| {
+        cr.arc(w / 2.0, w / 2.0, w / 2.0 - 1.5, 0.0, std::f64::consts::TAU);
+        sumber(cr, warna, 1.0);
+        cr.set_line_width(2.0);
+        cr.set_dash(&[7.0, 5.0], 0.0);
+        cr.stroke()
+    }).area
+}
+
 /// Batang warna suhu: `(tempat, warna)`.
 pub fn skala(w: i32, h: i32, warna: &'static [(f64, Warna)]) -> DrawingArea {
     Lukisan::baru(w, h, (), move |cr, w, _, ()| {

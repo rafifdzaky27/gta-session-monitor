@@ -3,6 +3,8 @@ mod garis;
 mod gaya;
 mod grafik;
 mod hasil;
+mod hasil_lama;
+mod isi;
 mod layar;
 mod monitor;
 mod papan;
@@ -84,7 +86,8 @@ fn cari_tombol(w: &gtk::Widget, nama: &str) -> Option<gtk::Button> {
         return None;
     }
     if let Some(b) = w.downcast_ref::<gtk::Button>() {
-        let teks = b.child().and_downcast::<gtk::Label>().map(|l| l.text());
+        let isi = b.child();
+        let teks = isi.clone().and_downcast::<gtk::Label>().or(isi.and_then(|k| k.last_child()).and_downcast()).map(|l| l.text());
         if b.tooltip_text().or(b.label()).or(teks).is_some_and(|t| t == nama) {
             return Some(b.clone());
         }
