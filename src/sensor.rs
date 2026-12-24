@@ -29,6 +29,12 @@ fn hwmon1(awalan: &str) -> PathBuf {
     hwmon(awalan).into_iter().next().unwrap_or_default()
 }
 
+/// Sensor suhu milik satu perangkat, apa pun nama drivernya.
+fn hwmon_milik(perangkat: &Path) -> PathBuf {
+    let Ok(induk) = perangkat.canonicalize() else { return PathBuf::new() };
+    isi_folder(Path::new("/sys/class/hwmon")).into_iter().find(|h| h.canonicalize().is_ok_and(|p| p.starts_with(&induk))).unwrap_or_default()
+}
+
 /// Proses game yang sedang jalan. Kosong kalau yang terbuka cuma launcher.
 pub fn proses_game() -> Vec<PathBuf> {
     // Nama lain dipakai untuk menguji alur tanpa membuka game.
@@ -96,7 +102,7 @@ impl Default for Sensor {
         let clock = (0..).map(|i| PathBuf::from(format!("/sys/devices/system/cpu/cpu{i}/cpufreq/scaling_cur_freq"))).take_while(|p| p.exists()).collect();
         let lan = isi_folder(Path::new("/sys/class/net")).into_iter().find(|p| p.join("device").exists() && !p.join("wireless").exists()).unwrap_or_default();
         Self {
-            gpu: hwmon1("amdgpu"), cpu: hwmon1("k10temp"), papan: hwmon1("nct"), nvme: hwmon1("nvme"), keping: hwmon("spd5118"), lan_suhu: hwmon1("r8169"),
+            gpu: hwmon1("amdgpu"), cpu: hwmon1("k10temp"), papan: hwmon1("nct"), nvme: hwmon1("nvme"), keping: hwmon("spd5118"), lan_suhu: hwmon_milik(&lan.join("device")),
             vram_total: (baca(kartu.join("mem_info_vram_total")) / 1048576.0).trunc(), kartu, clock, lan, ssd: cari_ssd(),
             pelan: Pelan::default(), pelan_terakhir: None, lalu: HashMap::new(), beban_lalu: vec![],
         }

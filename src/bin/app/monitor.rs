@@ -246,7 +246,8 @@ impl Monitor {
         let putus = (!k.lan.aktif).then_some(Tingkat::Merah);
         self.lan.tulis(&if k.lan.aktif { angka(k.lan.turun, 1) } else { "putus".into() }, putus, &format!("naik {}", angka(k.lan.naik, 1)), "");
         atur(&self.lan.satuan, if k.lan.aktif { "Mbps" } else { "" });
-        atur(&self.lan.kaki, &format!("suhu {:.0} °C", k.lan.suhu));
+        // Tidak semua driver LAN punya sensor suhu.
+        atur(&self.lan.kaki, &if k.lan.suhu > 0.0 { format!("suhu {:.0} °C", k.lan.suhu) } else { String::new() });
         self.gambar_jejak(l);
         self.tulis_masalah(l);
     }
